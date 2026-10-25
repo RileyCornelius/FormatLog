@@ -1,6 +1,6 @@
 .pio
 .vscode
-.github/prompts
-.cursor
+.claude
+.agents
 CLAUDE.md
 AGENTS.md

@@ -27,6 +27,12 @@
 #undef LOG_PRINTLN
 #define LOG_PRINTLN(format, ...) ((void)0)
 
+#undef LOG_PRINT_FILE
+#define LOG_PRINT_FILE(format, ...) ((void)0)
+
+#undef LOG_PRINTLN_FILE
+#define LOG_PRINTLN_FILE(format, ...) ((void)0)
+
 #undef LOG_BENCHMARK
 #define LOG_BENCHMARK() ((void)0)
 

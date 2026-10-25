@@ -458,13 +458,14 @@ inline void _logBenchmarkCallback(const char *label, uint32_t elapsedMs)
  * @param message (Optional) message to log on failure
  */
 #define CHECK_OR_RETURN(condition, ...)                                          \
+    do                                                                           \
     {                                                                            \
         if (!(condition))                                                        \
         {                                                                        \
             fmtlog::FormatLog::instance().checkedLog(#condition, ##__VA_ARGS__); \
             return;                                                              \
         }                                                                        \
-    }
+    } while (0)
 /**
  * @brief Checks a condition and returns a value from the calling function if it fails.
  *
@@ -473,27 +474,30 @@ inline void _logBenchmarkCallback(const char *label, uint32_t elapsedMs)
  * @param message (Optional) message to log on failure
  */
 #define CHECK_OR_RETURN_VALUE(condition, value, ...)                             \
+    do                                                                           \
     {                                                                            \
         if (!(condition))                                                        \
         {                                                                        \
             fmtlog::FormatLog::instance().checkedLog(#condition, ##__VA_ARGS__); \
             return (value);                                                      \
         }                                                                        \
-    }
+    } while (0)
 
 #define LOG_SET_PANIC_HANDLER(handler) fmtlog::FormatLog::instance().setPanicHandler(handler)
 #else
 #define ASSERT(condition, ...) ((void)0)
 #define CHECK_OR_RETURN(condition, ...) \
+    do                                  \
     {                                   \
         if (!(condition))               \
             return;                     \
-    }
+    } while (0)
 #define CHECK_OR_RETURN_VALUE(condition, value, ...) \
+    do                                               \
     {                                                \
         if (!(condition))                            \
             return (value);                          \
-    }
+    } while (0)
 #define LOG_SET_PANIC_HANDLER(handler) ((void)0)
 #endif
 

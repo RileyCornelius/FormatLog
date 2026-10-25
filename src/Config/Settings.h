@@ -112,7 +112,7 @@ inline void _logPanic()
 #endif
 
 #ifndef LOG_FILE_MAX_FILES
-#define LOG_FILE_MAX_FILES 3 // Number of rotated log files to keep. Set to 0 to disable rotation (logging stops at MAX_FILE_SIZE)
+#define LOG_FILE_MAX_FILES 3 // Number of rotated log files to keep. Set to 0 for a single file with no backups (file is deleted and restarted at LOG_FILE_MAX_SIZE)
 #endif
 
 #ifndef LOG_FILE_NEW_ON_BOOT

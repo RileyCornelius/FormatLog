@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `DisableFormatLog.h` now also disables `LOG_PRINT_FILE` and `LOG_PRINTLN_FILE`
+- `CHECK_OR_RETURN` and `CHECK_OR_RETURN_VALUE` wrapped in `do { } while (0)` so they are safe in unbraced `if`/`else` statements
+
 ## [0.7.0] - 2026-02-14
 
 ### Added
