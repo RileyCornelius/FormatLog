@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <memory>
 #include <string>
 #include <vector>
 #include "unity.h"
@@ -56,6 +57,17 @@ void testPanic();
 
 std::shared_ptr<IFileSystemUtils> fsUtils;
 
+using TestSink = fmtlog::RotatingFileStorage<decltype(TEST_FS)>;
+std::unique_ptr<TestSink> testSink;
+
+TestSink &attachNewFileStorage(const char *path = LOG_FILE_PATH)
+{
+    std::unique_ptr<TestSink> sink(new TestSink(fmtlog::createFileManager(TEST_FS), path));
+    LOG_SET_FILE_STORAGE(*sink);
+    testSink = std::move(sink);
+    return *testSink;
+}
+
 bool gHalted = false;
 void testPanic() { gHalted = true; }
 
@@ -65,7 +77,7 @@ void testPanic() { gHalted = true; }
 
 void test_storage_initialization()
 {
-    LOG_SET_FILE_STORAGE(TEST_FS, LOG_FILE_PATH);
+    attachNewFileStorage(LOG_FILE_PATH);
 
     // File should not exist yet (lazy initialization)
     TEST_ASSERT_FALSE_MESSAGE(fsUtils->exists(LOG_FILE_PATH), "File should not exist before first log");
@@ -88,7 +100,7 @@ void test_storage_initialization()
 void test_storage_level_filtering()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // TRACE and DEBUG should not go to storage
     LOG_TRACE("Trace message - should not be in file");
@@ -117,7 +129,7 @@ void test_storage_level_filtering()
 void test_storage_buffering()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Log 2 messages (below buffer size limit)
     LOG_WARN("Message 1");
@@ -139,7 +151,7 @@ void test_storage_buffering()
 void test_storage_manual_flush()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     LOG_WARN("Before flush");
 
@@ -160,7 +172,7 @@ void test_storage_manual_flush()
 void test_storage_file_rotation()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Generate enough messages to exceed file size limit (512 bytes)
     for (int i = 0; i < 30; i++)
@@ -186,7 +198,7 @@ void test_storage_file_rotation()
 void test_storage_max_files_limit()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Generate many messages to create multiple rotations
     for (int i = 0; i < 60; i++)
@@ -208,7 +220,7 @@ void test_storage_max_files_limit()
 
 void test_storage_file_naming()
 {
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
     fsUtils->deleteAllFiles();
 
     // Generate enough content for rotation
@@ -236,7 +248,7 @@ void test_storage_file_naming()
 void test_storage_empty_logs()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Log only non-storage level messages
     LOG_TRACE("Trace");
@@ -253,7 +265,7 @@ void test_storage_empty_logs()
 void test_storage_large_message()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Create a large message
     std::string largePayload(200, 'X');
@@ -268,7 +280,7 @@ void test_storage_large_message()
 void test_storage_rotated_files_are_readable()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Create enough content to trigger at least one rotation.
     for (int i = 0; i < 40; i++)
@@ -304,7 +316,7 @@ void test_storage_file_naming_no_extension()
     fsUtils->deleteAllFiles();
 
     const char *path = "/test_log_noext";
-    LOG_SET_FILE_STORAGE(TEST_FS, path);
+    attachNewFileStorage(path);
 
     // Generate enough content to trigger at least one rotation.
     for (int i = 0; i < 40; i++)
@@ -335,7 +347,7 @@ void test_storage_file_naming_multiple_extensions()
     // Multiple extensions: last extension should be preserved.
     // FileManager::rotate() splits on the last '.', so expected rotated name is: /log.txt.1.md
     const char *path = "/log.txt.md";
-    LOG_SET_FILE_STORAGE(TEST_FS, path);
+    attachNewFileStorage(path);
 
     for (int i = 0; i < 45; i++)
     {
@@ -378,7 +390,7 @@ void test_storage_file_naming_with_subdirectory()
     }
     TEST_ASSERT_TRUE_MESSAGE(fsUtils->exists(dir), "Subdirectory should exist");
 
-    LOG_SET_FILE_STORAGE(TEST_FS, path);
+    attachNewFileStorage(path);
 
     // Generate enough content to trigger rotation
     for (int i = 0; i < 40; i++)
@@ -413,7 +425,7 @@ void test_storage_file_naming_with_subdirectory()
 void test_storage_buffering_real_buffer()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Write some initial content and flush
     LOG_WARN("Initial message");
@@ -448,7 +460,7 @@ void test_storage_buffering_real_buffer()
 void test_storage_auto_flush_on_buffer_full()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Fill buffer with messages (256 byte limit)
     // Each message with preamble is roughly 25-30 bytes, so 10 messages should fill the buffer
@@ -465,7 +477,7 @@ void test_storage_auto_flush_on_buffer_full()
 void test_storage_message_larger_than_buffer()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Create message larger than buffer (256 bytes)
     std::string largePayload(300, 'Y');
@@ -480,7 +492,7 @@ void test_storage_message_larger_than_buffer()
 void test_storage_message_larger_than_max_file_size()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Create message larger than max file size (512 bytes)
     std::string hugePayload(600, 'Z');
@@ -507,10 +519,7 @@ void test_storage_set_file_path_resets_state()
     const char *path1 = "/log_path1.txt";
     const char *path2 = "/log_path2.txt";
 
-    // Create concrete RotatingFileSink to access setFilePath
-    auto fileManager = fmtlog::createFileManager(TEST_FS);
-    auto sink = std::make_shared<fmtlog::RotatingFileSink<>>(fileManager, path1);
-    fmtlog::FormatLog::instance().setFileStorage(sink);
+    auto &sink = attachNewFileStorage(path1);
 
     // Write to first path
     LOG_WARN("Message to path 1");
@@ -521,7 +530,7 @@ void test_storage_set_file_path_resets_state()
     TEST_ASSERT_GREATER_THAN_MESSAGE(0, size1, "First path should have content");
 
     // Change path - this should flush pending data and reset state
-    sink->setFilePath(path2);
+    sink.setFilePath(path2);
 
     // Write to second path
     LOG_WARN("Message to path 2");
@@ -539,6 +548,36 @@ void test_storage_set_file_path_resets_state()
                              "First path should still have original content");
 }
 
+static size_t countOccurrences(const std::string &haystack, const char *needle)
+{
+    size_t count = 0;
+    for (size_t pos = haystack.find(needle); pos != std::string::npos; pos = haystack.find(needle, pos + 1))
+        ++count;
+    return count;
+}
+
+void test_storage_moved_sink_writes_each_line_once()
+{
+    fsUtils->deleteAllFiles();
+
+    TestSink &source = attachNewFileStorage();
+    LOG_WARN("Before move");
+    LOG_FLUSH_FILE();          // Opens the file
+    LOG_WARN("Buffered move"); // Stays in the buffer
+
+    std::unique_ptr<TestSink> moved(new TestSink(std::move(source)));
+    LOG_SET_FILE_STORAGE(*moved);
+    testSink = std::move(moved); // Destroys the moved-from source
+
+    LOG_WARN("After move");
+    LOG_FLUSH_FILE();
+
+    std::string content = fsUtils->readFile(LOG_FILE_PATH);
+    TEST_ASSERT_EQUAL_MESSAGE(1, countOccurrences(content, "Before move"), "Line written before the move should appear once");
+    TEST_ASSERT_EQUAL_MESSAGE(1, countOccurrences(content, "Buffered move"), "Buffered line should move with the sink and appear once");
+    TEST_ASSERT_EQUAL_MESSAGE(1, countOccurrences(content, "After move"), "Moved sink should keep writing to the file");
+}
+
 void test_storage_flush_empty_buffer_no_op()
 {
     fsUtils->deleteAllFiles();
@@ -547,7 +586,7 @@ void test_storage_flush_empty_buffer_no_op()
     TEST_ASSERT_FALSE_MESSAGE(fsUtils->exists(LOG_FILE_PATH),
                               "File should not exist after cleanup");
 
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Flush without writing anything
     LOG_FLUSH_FILE();
@@ -560,7 +599,7 @@ void test_storage_flush_empty_buffer_no_op()
 void test_storage_multiple_flushes_same_content()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     LOG_WARN("Single message");
     LOG_FLUSH_FILE();
@@ -580,7 +619,7 @@ void test_storage_multiple_flushes_same_content()
 void test_storage_rotation_preserves_content_order()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Write distinct numbered messages
     for (int i = 0; i < 40; i++)
@@ -633,7 +672,7 @@ void test_storage_rotation_preserves_content_order()
 void test_storage_buffer_boundary_exact_fit()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Write initial content
     LOG_WARN("Initial");
@@ -661,7 +700,7 @@ void test_storage_buffer_boundary_exact_fit()
 void test_storage_buffer_overflow_and_file_rotation()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Scenario: Buffer is nearly full, file is nearly full
     // Buffer: 256 bytes max
@@ -711,7 +750,7 @@ void test_storage_buffer_overflow_and_file_rotation()
 void test_storage_oversized_message_with_file_rotation()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     // Scenario: File is moderately full, oversized message would exceed file size
     // Fill file to ~350 bytes
@@ -785,7 +824,7 @@ static void checkHelper(bool condition)
 void test_storage_check_written_to_file()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
 
     checkHelper(false);
     LOG_FLUSH_FILE();
@@ -798,7 +837,7 @@ void test_storage_check_written_to_file()
 void test_storage_assert_written_to_file()
 {
     fsUtils->deleteAllFiles();
-    LOG_SET_FILE_STORAGE(TEST_FS);
+    attachNewFileStorage();
     gHalted = false;
 
     LOG_WARN("Before assert");
@@ -858,6 +897,7 @@ void tests()
 
     // Configuration changes
     RUN_TEST(test_storage_set_file_path_resets_state);
+    RUN_TEST(test_storage_moved_sink_writes_each_line_once);
 }
 
 // SdFs sd;

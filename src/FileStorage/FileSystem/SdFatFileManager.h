@@ -6,90 +6,90 @@
 namespace fmtlog
 {
 
-template <typename TFileSystem>
-class SdFatFileManager : public IFileManager
-{
-private:
-    using TFile = decltype(std::declval<TFileSystem>().open(""));
-
-    TFileSystem &_fs;
-    TFile _file;
-    std::string _filePath;
-
-    // O_WRONLY | O_CREAT | O_APPEND (SdFat flags)
-    static const int APPEND_FLAGS = 1 | 0x0200 | 0x0008;
-
-public:
-    SdFatFileManager(TFileSystem &fs) : _fs(fs) {}
-
-    bool open(const char *filePath) override
+    template <typename TFileSystem>
+    class SdFatFileManager : public IFileManager
     {
-        close();
-        _filePath = filePath;
-        _file = _fs.open(filePath, APPEND_FLAGS);
+    private:
+        using TFile = decltype(std::declval<TFileSystem>().open(""));
 
-        return _file ? true : false;
-    }
+        TFileSystem &_fs;
+        TFile _file;
+        std::string _filePath;
 
-    bool isOpen() const override
-    {
-        return _file ? true : false;
-    }
+        // O_WRONLY | O_CREAT | O_APPEND (SdFat flags)
+        static const int APPEND_FLAGS = 1 | 0x0200 | 0x0008;
 
-    size_t write(const char *data, size_t size) override
-    {
-        if (!_file || size == 0)
+    public:
+        SdFatFileManager(TFileSystem &fs) : _fs(fs) {}
+
+        bool open(const char *filePath) override
         {
-            return 0;
+            close();
+            _filePath = filePath;
+            _file = _fs.open(filePath, APPEND_FLAGS);
+
+            return _file ? true : false;
         }
 
-        return _file.write(reinterpret_cast<const uint8_t *>(data), size);
-    }
-
-    void flush() override
-    {
-        if (_file)
+        bool isOpen() const override
         {
-            _file.flush();
+            return _file ? true : false;
         }
-    }
 
-    void close() override
-    {
-        if (_file)
+        size_t write(const char *data, size_t size) override
         {
-            _file.close();
-        }
-    }
+            if (!_file || size == 0)
+            {
+                return 0;
+            }
 
-    size_t size() override
-    {
-        if (!_file)
+            return _file.write(reinterpret_cast<const uint8_t *>(data), size);
+        }
+
+        void flush() override
         {
-            return 0;
+            if (_file)
+            {
+                _file.flush();
+            }
         }
-        return _file.size();
-    }
 
-    const char *filePath() override
-    {
-        return _filePath.c_str();
-    }
+        void close() override
+        {
+            if (_file)
+            {
+                _file.close();
+            }
+        }
 
-    bool exists(const char *filePath) override
-    {
-        return _fs.exists(filePath);
-    }
+        size_t size() override
+        {
+            if (!_file)
+            {
+                return 0;
+            }
+            return _file.size();
+        }
 
-    bool remove(const char *filePath) override
-    {
-        return _fs.remove(filePath);
-    }
+        const char *filePath() override
+        {
+            return _filePath.c_str();
+        }
 
-    bool rename(const char *oldPath, const char *newPath) override
-    {
-        return _fs.rename(oldPath, newPath);
-    }
-};
+        bool exists(const char *filePath) override
+        {
+            return _fs.exists(filePath);
+        }
+
+        bool remove(const char *filePath) override
+        {
+            return _fs.remove(filePath);
+        }
+
+        bool rename(const char *oldPath, const char *newPath) override
+        {
+            return _fs.rename(oldPath, newPath);
+        }
+    };
 
 } // namespace fmtlog

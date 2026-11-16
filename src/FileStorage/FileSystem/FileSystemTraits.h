@@ -13,7 +13,7 @@ namespace fmtlog
  *   1. Add individual Has* traits for any unique API methods
  *   2. Create a composite Is*FileSystem trait that combines the checks
  *   3. Add a FileManager implementation
- *   4. Add a createFileManager overload in FileManagerFactory.h
+ *   4. Add a FileManagerFor specialization in FileManagerFactory.h
  *
  * Known filesystem families:
  *   ESP32  (SD, SPIFFS, LittleFS)  –  string open modes, File::size()

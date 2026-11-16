@@ -1,6 +1,6 @@
 #pragma once
 
-#include <memory>
+#include <type_traits>
 #include "FileSystemTraits.h"
 #include "Esp32FileManager.h"
 #include "SdFatFileManager.h"
@@ -8,18 +8,27 @@
 namespace fmtlog
 {
 
-template <typename TFileSystem,
-          typename std::enable_if<IsEsp32FileSystem<TFileSystem>::value, int>::type = 0>
-std::shared_ptr<IFileManager> createFileManager(TFileSystem &fs)
+template <typename TFileSystem, typename = void>
+struct FileManagerFor
 {
-    return std::make_shared<Esp32FileManager<TFileSystem>>(fs);
-}
+};
 
-template <typename TFileSystem,
-          typename std::enable_if<IsSdFatFileSystem<TFileSystem>::value, int>::type = 0>
-std::shared_ptr<IFileManager> createFileManager(TFileSystem &fs)
+template <typename TFileSystem>
+struct FileManagerFor<TFileSystem, typename std::enable_if<IsEsp32FileSystem<TFileSystem>::value>::type>
 {
-    return std::make_shared<SdFatFileManager<TFileSystem>>(fs);
+    using type = Esp32FileManager<TFileSystem>;
+};
+
+template <typename TFileSystem>
+struct FileManagerFor<TFileSystem, typename std::enable_if<IsSdFatFileSystem<TFileSystem>::value>::type>
+{
+    using type = SdFatFileManager<TFileSystem>;
+};
+
+template <typename TFileSystem>
+typename FileManagerFor<TFileSystem>::type createFileManager(TFileSystem &fs)
+{
+    return typename FileManagerFor<TFileSystem>::type(fs);
 }
 
 } // namespace fmtlog

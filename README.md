@@ -250,13 +250,17 @@ File storage has its own preamble that can be customized independently:
 
 ### File storage usage
 
+You own the file sink. Create it with `LOG_CREATE_ROTATING_FILE_STORAGE`, keep it alive while the logger uses it (a global works; creating it does not touch the filesystem), and attach it with `LOG_SET_FILE_STORAGE`:
+
 ```cpp
 #include <LittleFS.h>
+
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(LittleFS); // Auto detect type (will work with any supported FS)
 
 void setup() {
     LOG_BEGIN(115200);
     LittleFS.begin(true);
-    LOG_SET_FILE_STORAGE(LittleFS); // Auto detect type (will work with any supported FS)
+    LOG_SET_FILE_STORAGE(logFile);
 
     LOG_WARN("This goes to serial AND file storage");
     LOG_TRACE("This goes to serial only (below file level)");
@@ -266,44 +270,43 @@ void setup() {
 }
 ```
 
+`LOG_CREATE_ROTATING_FILE_STORAGE(fs, path, maxFiles, maxFileSize, rotateOnInit)` calls `fmtlog::createRotatingFileStorage` and defaults each argument to its `LOG_FILE_*` setting. To set the buffer size, call the function with it as the second template argument, e.g. `fmtlog::createRotatingFileStorage<decltype(LittleFS), 512>(LittleFS)`.
+
+The logger does not own the sink, so keep it alive while it is attached. Attaching a new sink closes the previous one.
+
 Supported filesystems:
 
 ```cpp
 // LittleFS
-LittleFS.begin(true);
-LOG_SET_FILE_STORAGE(LittleFS);
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(LittleFS);
 
 // SPIFFS
-SPIFFS.begin(true);
-LOG_SET_FILE_STORAGE(SPIFFS);
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(SPIFFS);
 
 // SD
-SD.begin(SS, SPI);
-LOG_SET_FILE_STORAGE(SD);
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(SD);
 
 // FFat
-FFat.begin(true);
-LOG_SET_FILE_STORAGE(FFat);
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(FFat);
 
 // SdFat
 SdFat sd;
-sd.begin(SS);
-LOG_SET_FILE_STORAGE(sd);
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(sd);
 ```
 
 ### Simple file storage
 
-For lightweight logging without buffering or rotation, use `createSimpleFileStorage`. Each write goes straight to the filesystem and is flushed:
+For lightweight logging without buffering or rotation, use `LOG_CREATE_SIMPLE_FILE_STORAGE(fs, path)`. Each write goes straight to the filesystem and is flushed:
 
 ```cpp
 #include <LittleFS.h>
 
+auto logFile = LOG_CREATE_SIMPLE_FILE_STORAGE(LittleFS, "/log.txt");
+
 void setup() {
     LOG_BEGIN(115200);
     LittleFS.begin(true);
-
-    auto sink = fmtlog::createSimpleFileStorage(LittleFS, "/log.txt");
-    FmtLog.setFileStorage(sink);
+    LOG_SET_FILE_STORAGE(logFile);
 }
 ```
 
@@ -329,8 +332,11 @@ public:
 Then pass it to the logger:
 
 ```cpp
-auto sink = std::make_shared<MyCustomSink>();
-FmtLog.setFileStorage(sink);
+MyCustomSink sink; // Global: must outlive its use by the logger
+
+void setup() {
+    LOG_SET_FILE_STORAGE(sink);
+}
 ```
 
 ## Benchmarking
@@ -490,15 +496,17 @@ When assertions are disabled (`LOG_ASSERT_ENABLE 0`), `CHECK_OR_RETURN` and `CHE
 ### File storage macros
 
 ```cpp
-LOG_SET_FILE_STORAGE(fs)             // Initialize file storage with a filesystem
-LOG_SET_FILE_LOG_LEVEL(level)       // Change file log level at runtime
-LOG_GET_FILE_LOG_LEVEL()            // Get current file log level
-LOG_FLUSH_FILE()                    // Flush buffer to file
-LOG_CLOSE_FILE()                    // Close the log file
-LOG_SET_FILE_PATH(path)             // Change the log file path
-LOG_GET_FILE_PATH()                 // Get the current log file path
-LOG_PRINT_FILE(format, ...)         // Write formatted text to file (no newline)
-LOG_PRINTLN_FILE(format, ...)       // Write formatted text to file with newline
+LOG_CREATE_ROTATING_FILE_STORAGE(fs) // Create a rotating file sink for a filesystem
+LOG_CREATE_SIMPLE_FILE_STORAGE(fs)   // Create an unbuffered, non-rotating file sink
+LOG_SET_FILE_STORAGE(sink)           // Attach a file sink you own
+LOG_SET_FILE_LOG_LEVEL(level)        // Change file log level at runtime
+LOG_GET_FILE_LOG_LEVEL()             // Get current file log level
+LOG_FLUSH_FILE()                     // Flush buffer to file
+LOG_CLOSE_FILE()                     // Close the log file
+LOG_SET_FILE_PATH(path)              // Change the log file path
+LOG_GET_FILE_PATH()                  // Get the current log file path
+LOG_PRINT_FILE(format, ...)          // Write formatted text to file (no newline)
+LOG_PRINTLN_FILE(format, ...)        // Write formatted text to file with newline
 ```
 
 ## Dependencies

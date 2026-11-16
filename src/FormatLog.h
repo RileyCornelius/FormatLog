@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Arduino.h>
-#include <memory>
 #include "Config/Settings.h"
 #include "Benchmark/Benchmark.h"
 #include "fmt.h"
@@ -33,7 +32,7 @@ namespace fmtlog
         PanicHandler panicHandler = LOG_PANIC_HANDLER;
 
 #if LOG_FILE_ENABLE
-        std::shared_ptr<IFileSink> fileStorage;
+        IFileSink *fileStorage = nullptr;
         LogLevel fileLogLevel = static_cast<LogLevel>(LOG_FILE_LEVEL);
 
         bool shouldLogFileStorage(LogLevel level)
@@ -73,7 +72,7 @@ namespace fmtlog
 #endif
         }
 
-        void checkedLog(const char *expr, const char *message)
+        void logCheck(const char *expr, const char *message)
         {
             fmt::basic_memory_buffer<char, LOG_STATIC_BUFFER_SIZE> buffer;
             APPEND_COLOR(buffer, static_cast<LogLevel>(LOG_LEVEL_WARN));
@@ -93,7 +92,7 @@ namespace fmtlog
 #endif
         }
 
-        void assertionLog(const char *file, int line, const char *func, const char *expr, const char *message)
+        void logAssertion(const char *file, int line, const char *func, const char *expr, const char *message)
         {
             fmt::basic_memory_buffer<char, LOG_STATIC_BUFFER_SIZE> buffer;
             APPEND_COLOR(buffer, static_cast<LogLevel>(LOG_LEVEL_ERROR));
@@ -118,13 +117,6 @@ namespace fmtlog
     public:
         FormatLog(Stream *stream = &Serial) : serial(stream) {}
 
-#if LOG_FILE_ENABLE
-        ~FormatLog()
-        {
-            fileStorage.reset();
-        }
-#endif
-
         static FormatLog &instance()
         {
             static FormatLog logger(&LOG_STREAM);
@@ -135,49 +127,6 @@ namespace fmtlog
         {
             serial = &stream;
         }
-
-#if LOG_FILE_ENABLE
-        void setFileStorage(std::shared_ptr<IFileSink> sink)
-        {
-            fileStorage.reset();
-            fileStorage = sink;
-        }
-
-        void setFileLogLevel(LogLevel level)
-        {
-            fileLogLevel = level;
-        }
-
-        LogLevel getFileLogLevel()
-        {
-            return fileLogLevel;
-        }
-
-        void flushFile()
-        {
-            if (fileStorage)
-                fileStorage->flush();
-        }
-
-        void closeFile()
-        {
-            if (fileStorage)
-                fileStorage->close();
-        }
-
-        void setFilePath(const char *path)
-        {
-            if (fileStorage)
-                fileStorage->setFilePath(path);
-        }
-
-        std::string getFilePath() const
-        {
-            if (fileStorage)
-                return fileStorage->getFilePath();
-            return "";
-        }
-#endif // LOG_FILE_ENABLE
 
         LogLevel getLogLevel()
         {
@@ -261,12 +210,54 @@ namespace fmtlog
             buffer.append(fmt::string_view(LOG_EOL));
             fileStorage->write(buffer.data(), buffer.size());
         }
+
+        void setFileStorage(IFileSink &sink)
+        {
+            if (fileStorage && fileStorage != &sink)
+                fileStorage->close();
+            fileStorage = &sink;
+        }
+
+        void setFileLogLevel(LogLevel level)
+        {
+            fileLogLevel = level;
+        }
+
+        LogLevel getFileLogLevel()
+        {
+            return fileLogLevel;
+        }
+
+        void flushFile()
+        {
+            if (fileStorage)
+                fileStorage->flush();
+        }
+
+        void closeFile()
+        {
+            if (fileStorage)
+                fileStorage->close();
+        }
+
+        void setFilePath(const char *path)
+        {
+            if (fileStorage)
+                fileStorage->setFilePath(path);
+        }
+
+        std::string getFilePath() const
+        {
+            if (fileStorage)
+                return fileStorage->getFilePath();
+            return "";
+        }
 #endif // LOG_FILE_ENABLE
 
         bool check(bool condition, const char *expr, const char *message = "")
         {
             if (!condition)
-                checkedLog(expr, message);
+                logCheck(expr, message);
 
             return condition;
         }
@@ -276,7 +267,7 @@ namespace fmtlog
             if (condition)
                 return;
 
-            assertionLog(file, line, func, expr, message);
+            logAssertion(file, line, func, expr, message);
 
             if (panicHandler != nullptr)
                 panicHandler();
@@ -410,7 +401,9 @@ namespace fmtlog
  *-------------------------------------------------------------------------------------*/
 
 #if LOG_FILE_ENABLE
-#define LOG_SET_FILE_STORAGE(fs, ...) fmtlog::FormatLog::instance().setFileStorage(fmtlog::createRotatingFileStorage(fs, ##__VA_ARGS__))
+#define LOG_CREATE_ROTATING_FILE_STORAGE(fs, ...) fmtlog::createRotatingFileStorage(fs, ##__VA_ARGS__)
+#define LOG_CREATE_SIMPLE_FILE_STORAGE(fs, ...) fmtlog::createSimpleFileStorage(fs, ##__VA_ARGS__)
+#define LOG_SET_FILE_STORAGE(sink) fmtlog::FormatLog::instance().setFileStorage(sink)
 #define LOG_SET_FILE_LOG_LEVEL(level) fmtlog::FormatLog::instance().setFileLogLevel(level)
 #define LOG_GET_FILE_LOG_LEVEL() fmtlog::FormatLog::instance().getFileLogLevel()
 #define LOG_FLUSH_FILE() fmtlog::FormatLog::instance().flushFile()
@@ -420,7 +413,9 @@ namespace fmtlog
 #define LOG_PRINT_FILE(format, ...) fmtlog::FormatLog::instance().printFile(format, ##__VA_ARGS__)
 #define LOG_PRINTLN_FILE(format, ...) fmtlog::FormatLog::instance().printlnFile(format, ##__VA_ARGS__)
 #else // LOG_FILE_ENABLE
-#define LOG_SET_FILE_STORAGE(fs, ...) ((void)0)
+#define LOG_CREATE_ROTATING_FILE_STORAGE(fs, ...) nullptr
+#define LOG_CREATE_SIMPLE_FILE_STORAGE(fs, ...) nullptr
+#define LOG_SET_FILE_STORAGE(sink) ((void)0)
 #define LOG_SET_FILE_LOG_LEVEL(level) ((void)0)
 #define LOG_GET_FILE_LOG_LEVEL() fmtlog::LogLevel::DISABLE
 #define LOG_FLUSH_FILE() ((void)0)

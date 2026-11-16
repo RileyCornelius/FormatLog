@@ -1,33 +1,36 @@
 #pragma once
 
 #include <string>
-#include <memory>
+#include <utility>
+#include "Config/Settings.h"
 #include "FileStorage/Sinks/IFileSink.h"
-#include "FileStorage/FileSystem/IFileManager.h"
 
 namespace fmtlog
 {
 
+template <typename TFileManager>
 class SimpleFileSink : public IFileSink
 {
 private:
-    std::shared_ptr<IFileManager> _fileManager;
+    TFileManager _fileManager;
     std::string _filePath;
 
     bool ensureOpen()
     {
-        if (_fileManager->isOpen())
+        if (_fileManager.isOpen())
             return true;
-        return _fileManager->open(_filePath.c_str());
+        return _fileManager.open(_filePath.c_str());
     }
 
 public:
-    SimpleFileSink(std::shared_ptr<IFileManager> fileManager,
-                   const char *path = LOG_FILE_PATH)
-        : _fileManager(fileManager),
+    explicit SimpleFileSink(TFileManager fileManager,
+                            const char *path = LOG_FILE_PATH)
+        : _fileManager(std::move(fileManager)),
           _filePath(path)
     {
     }
+
+    SimpleFileSink(SimpleFileSink &&) = default;
 
     ~SimpleFileSink() override
     {
@@ -42,20 +45,20 @@ public:
         if (!ensureOpen())
             return false;
 
-        size_t written = _fileManager->write(data, size);
-        _fileManager->flush();
+        size_t written = _fileManager.write(data, size);
+        _fileManager.flush();
         return written == size;
     }
 
     void flush() override
     {
-        if (_fileManager->isOpen())
-            _fileManager->flush();
+        if (_fileManager.isOpen())
+            _fileManager.flush();
     }
 
     void close() override
     {
-        _fileManager->close();
+        _fileManager.close();
     }
 
     void setFilePath(const char *path) override

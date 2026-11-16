@@ -25,29 +25,31 @@
 // #define SD_CS_PIN SS
 // #define FILE_SYSTEM sd
 
+auto logFile = LOG_CREATE_ROTATING_FILE_STORAGE(FILE_SYSTEM);
+
 void setup()
 {
     // * --- SPIFFS --- *
     ASSERT(SPIFFS.begin(true));
-    LOG_SET_FILE_STORAGE(SPIFFS);
+    LOG_SET_FILE_STORAGE(logFile);
 
     // * --- LittleFS --- *
     // ASSERT(LittleFS.begin(true));
-    // LOG_SET_FILE_STORAGE(LittleFS);
+    // LOG_SET_FILE_STORAGE(logFile);
 
     // * --- SD --- *
     // SPI.begin();
     // ASSERT(SD.begin(SS, SPI));
-    // LOG_SET_FILE_STORAGE(SD);
+    // LOG_SET_FILE_STORAGE(logFile);
 
     // * --- FFat --- *
     // ASSERT(FFat.begin(true));
-    // LOG_SET_FILE_STORAGE(FFat);
+    // LOG_SET_FILE_STORAGE(logFile);
 
     // * --- SdFat --- *
     // SPI.begin();
     // ASSERT(sd.begin(SD_CS_PIN));
-    // LOG_SET_FILE_STORAGE(sd);
+    // LOG_SET_FILE_STORAGE(logFile);
 
     delay(3000);
     LOG_BEGIN(115200);

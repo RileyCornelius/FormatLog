@@ -4,6 +4,11 @@
 
 ### Changed
 
+- File storage no longer uses `std::shared_ptr`; the user owns the file sink (breaking):
+  - `LOG_SET_FILE_STORAGE(fs, ...)` → `LOG_SET_FILE_STORAGE(sink)`: create the sink with `LOG_CREATE_ROTATING_FILE_STORAGE(fs, ...)` (e.g. as a global) and attach it
+  - `setFileStorage` takes an `IFileSink &` and does not own it; keep the sink alive while attached. Attaching a new sink closes the previous one
+  - `createRotatingFileStorage`, `createSimpleFileStorage` and `createFileManager` return by value
+  - `RotatingFileSink<TFileManager, BufferSize>` and `SimpleFileSink<TFileManager>` hold their file manager by value
 - Clarified `LOG_FILE_MAX_FILES` = 0 docs: the single log file is deleted and restarted at `LOG_FILE_MAX_SIZE`
 - Document serial behavior with `LOG_LEVEL_DISABLE`, the `LOG_ASSERT_ENABLE` option, and file sink buffering and flushing
 
