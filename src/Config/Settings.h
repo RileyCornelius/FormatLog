@@ -53,7 +53,7 @@
 #endif
 
 #ifndef LOG_PANIC_FORMAT
-#define LOG_PANIC_FORMAT (LOG_EOL "[ASSERT] {}:{} - {}(): ({}) {}") // /r/n[ASSERT] {file}:{line} - {func}(): ({expr}) {message}
+#define LOG_PANIC_FORMAT (LOG_EOL "[ASSERT] {}:{} - {}(): ({}) {}") // \r\n[ASSERT] {file}:{line} - {func}(): ({expr}) {message}
 #endif
 
 #ifndef LOG_CHECK_FORMAT
@@ -169,8 +169,8 @@ static_assert(LOG_FILE_NEW_ON_BOOT == 0 || LOG_FILE_NEW_ON_BOOT == 1,
  *-------------------------------------------------------------------------------------*/
 
 #if LOG_COLOR
-#define APPEND_COLOR(buf, level) buf.append(fmt::string_view(fmtlog::colorText(level)));
-#define APPEND_RESET_COLOR(buf) buf.append(fmt::string_view(COLOR_RESET));
+#define APPEND_COLOR(buf, level) buf.append(fmt::string_view(fmtlog::colorText(level)))
+#define APPEND_RESET_COLOR(buf) buf.append(fmt::string_view(COLOR_RESET))
 #else
 #define APPEND_COLOR(buf, level) ((void)0)
 #define APPEND_RESET_COLOR(buf) ((void)0)

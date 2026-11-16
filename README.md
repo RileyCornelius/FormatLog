@@ -53,6 +53,7 @@ If no configuration is provided, FormatLog uses the following defaults:
 #define LOG_STREAM Serial                      // Default to Serial output
 #define LOG_FILE_ENABLE 0                      // File storage disabled
 #define LOG_PRINT_ENABLE 1                     // Print macros enabled
+#define LOG_ASSERT_ENABLE 1                    // Assert and check macros enabled
 ```
 
 These defaults provide a basic logging setup that works out of the box. You can override any of these settings by defining them before including `FormatLog.h`.
@@ -90,7 +91,7 @@ The recommended way to use this library is to create a `FmtLog.h` file in your p
 
 ### Disable logs in a single file
 
-To turn off all logging output in one `.cpp` file only, include `DisableFormatLog.h` **after** your usual log header. Log macros in that file become no-ops; `ASSERT`, `CHECK_OR_RETURN`, and `CHECK_OR_RETURN_VALUE` stay active.
+To turn off all logging output in one `.cpp` file only, include `DisableFormatLog.h` **after** your usual log header. Log, print, file print, and benchmark macros in that file become no-ops; `ASSERT`, `CHECK_OR_RETURN`, and `CHECK_OR_RETURN_VALUE` stay active.
 
 ```cpp
 #include "FmtLog.h"        // or FormatLog.h
@@ -115,7 +116,9 @@ Available levels (in order of severity):
 - `LOG_LEVEL_INFO` - General information and above
 - `LOG_LEVEL_WARN` - Warnings and errors only
 - `LOG_LEVEL_ERROR` - Errors only
-- `LOG_LEVEL_DISABLE` - No logging
+- `LOG_LEVEL_DISABLE` - Disable serial output from `LOG_TRACE` through `LOG_ERROR`
+
+When `LOG_LEVEL` is `LOG_LEVEL_DISABLE`, `LOG_BEGIN`, `LOG_END`, and `LOG_FLUSH` do nothing. `LOG_PRINT` and `LOG_PRINTLN` can still write to serial when `LOG_PRINT_ENABLE` is `1`. Assertion and check failures can still write to serial when `LOG_ASSERT_ENABLE` is `1`. Set both options to `0` to disable all serial output from the logging macros.
 
 ### Timestamp Configuration
 
@@ -232,9 +235,11 @@ FormatLog supports writing logs to files with buffered writes and automatic log 
 #define LOG_FILE_PATH "/log.txt"                   // Log file path (default: "/log.txt")
 #define LOG_FILE_MAX_BUFFER_SIZE 4096              // Write buffer size (default: 4096)
 #define LOG_FILE_MAX_SIZE 102400                   // Max file size before rotation (default: 100KB)
-#define LOG_FILE_MAX_FILES 3                       // Rotated backups to keep (default: 3, 0 = no rotation)
+#define LOG_FILE_MAX_FILES 3                       // Rotated backups to keep (default: 3, 0 = single file deleted and restarted at max size)
 #define LOG_FILE_NEW_ON_BOOT 0                     // Rotate on first write (default: 0)
 ```
+
+The rotating file sink flushes the buffer when the next write would exceed the buffer capacity. A write larger than the buffer goes directly to the file.
 
 File storage has its own preamble that can be customized independently:
 
@@ -288,7 +293,7 @@ LOG_SET_FILE_STORAGE(sd);
 
 ### Simple file storage
 
-For lightweight logging without buffering or rotation, use `createSimpleFileStorage`. Each write is buffered directly in the filesystem:
+For lightweight logging without buffering or rotation, use `createSimpleFileStorage`. Each write goes straight to the filesystem and is flushed:
 
 ```cpp
 #include <LittleFS.h>
@@ -318,6 +323,8 @@ public:
     std::string getFilePath() const override { /* return current path */ }
 };
 ```
+
+`flush()` is called by `LOG_FLUSH_FILE()` and when an assertion fails.
 
 Then pass it to the logger:
 
@@ -438,7 +445,7 @@ ASSERT(condition, message)            // Assert with custom message
 LOG_SET_PANIC_HANDLER(handler)        // Set callback function called when assert fails
 ```
 
-Assertions are enabled by default (`LOG_ASSERT_ENABLE 1`). When an assertion fails, it logs the error, flushes all outputs, and calls the panic handler. You can customize the panic handler:
+By default, `LOG_ASSERT_ENABLE` is `1`. When an assertion fails, FormatLog writes the error to serial. It also writes the error to the file sink if a sink is installed and its log level allows `ERROR`. FormatLog flushes serial and any installed file sink before it calls the panic handler. You can set a custom panic handler.
 
 ```cpp
 void customPanic() {
@@ -457,7 +464,7 @@ LOG_SET_PANIC_HANDLER(customPanic);
 
 ### Check Macros
 
-Non-fatal condition checks that log a warning and return from the calling function:
+If a condition is false, the check macro logs a warning before it returns from the calling function. FormatLog writes the warning to serial and to any file sink with a log level that allows `WARN`.
 
 ```cpp
 CHECK_OR_RETURN(condition)                // Log and return void

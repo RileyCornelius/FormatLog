@@ -27,7 +27,11 @@ SdFat TEST_FS;
 #define TEST_FS_NAME "SdFat"
 #endif
 
+// Forward declare custom panic handler used by ASSERT to prevent infinite loop
+void testPanic();
+
 // Test configuration with small limits for quick testing
+#define LOG_PANIC_HANDLER testPanic
 #define LOG_STATIC_BUFFER_SIZE 512 // Large enough for test messages
 #define LOG_LEVEL LOG_LEVEL_TRACE
 #define LOG_COLOR LOG_COLOR_DISABLE
@@ -51,6 +55,9 @@ SdFat TEST_FS;
 #endif
 
 std::shared_ptr<IFileSystemUtils> fsUtils;
+
+bool gHalted = false;
+void testPanic() { gHalted = true; }
 
 /*------------------------------------------------------------------------------
  * Test Cases
@@ -770,6 +777,44 @@ void tearDown()
     fsUtils->deleteAllFiles();
 }
 
+static void checkHelper(bool condition)
+{
+    CHECK_OR_RETURN(condition, "check failed in helper");
+}
+
+void test_storage_check_written_to_file()
+{
+    fsUtils->deleteAllFiles();
+    LOG_SET_FILE_STORAGE(TEST_FS);
+
+    checkHelper(false);
+    LOG_FLUSH_FILE();
+
+    std::string content = fsUtils->readFile(LOG_FILE_PATH);
+    TEST_ASSERT_TRUE_MESSAGE(content.find("[CHECK] (condition) check failed in helper") != std::string::npos,
+                             "CHECK failure should be written to file");
+}
+
+void test_storage_assert_written_to_file()
+{
+    fsUtils->deleteAllFiles();
+    LOG_SET_FILE_STORAGE(TEST_FS);
+    gHalted = false;
+
+    LOG_WARN("Before assert");
+    ASSERT(false, "assert reached file");
+
+    // No manual flush: assertion must flush the file itself
+    std::string content = fsUtils->readFile(LOG_FILE_PATH);
+    TEST_ASSERT_TRUE_MESSAGE(gHalted, "Assertion did not invoke panic handler");
+    TEST_ASSERT_TRUE_MESSAGE(content.find("Before assert") != std::string::npos,
+                             "Buffered logs should be flushed on assert");
+    TEST_ASSERT_TRUE_MESSAGE(content.find("[ASSERT]") != std::string::npos,
+                             "ASSERT prefix should be written to file");
+    TEST_ASSERT_TRUE_MESSAGE(content.find("assert reached file") != std::string::npos,
+                             "ASSERT message should be written to file");
+}
+
 void tests()
 {
     // Basic functionality
@@ -785,6 +830,10 @@ void tests()
     RUN_TEST(test_storage_flush_empty_buffer_no_op);
     RUN_TEST(test_storage_multiple_flushes_same_content);
     RUN_TEST(test_storage_buffer_boundary_exact_fit);
+
+    // Assert / check output
+    RUN_TEST(test_storage_check_written_to_file);
+    RUN_TEST(test_storage_assert_written_to_file);
 
     // Large messages / edge cases
     RUN_TEST(test_storage_large_message);

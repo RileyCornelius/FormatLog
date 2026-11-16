@@ -230,6 +230,16 @@ namespace fmtlog
             APPEND_RESET_COLOR(buffer);
             buffer.append(fmt::string_view(LOG_EOL));
             serial->write(reinterpret_cast<const uint8_t *>(buffer.data()), buffer.size());
+
+#if LOG_FILE_ENABLE
+            if (shouldLogFileStorage(LogLevel::WARN))
+            {
+                fmt::basic_memory_buffer<char, LOG_STATIC_BUFFER_SIZE> fileBuffer;
+                fmt::format_to(fmt::appender(fileBuffer), LOG_CHECK_FORMAT, expr, message);
+                fileBuffer.append(fmt::string_view(LOG_EOL));
+                fileStorage->write(fileBuffer.data(), fileBuffer.size());
+            }
+#endif
         }
 
         void assertionLog(const char *file, int line, const char *func, const char *expr, const char *message = "")
@@ -243,6 +253,13 @@ namespace fmtlog
 
             flush();
 #if LOG_FILE_ENABLE
+            if (shouldLogFileStorage(LogLevel::ERROR))
+            {
+                fmt::basic_memory_buffer<char, LOG_STATIC_BUFFER_SIZE> fileBuffer;
+                fmt::format_to(fmt::appender(fileBuffer), LOG_PANIC_FORMAT, file, line, func, expr, message);
+                fileBuffer.append(fmt::string_view(LOG_EOL));
+                fileStorage->write(fileBuffer.data(), fileBuffer.size());
+            }
             flushFile();
 #endif
         }
@@ -507,7 +524,7 @@ inline void _logBenchmarkCallback(const char *label, uint32_t elapsedMs)
  *
  * @param fs Reference to the file system
  * @param filePath (Optional) Path to the log file
- * @param maxFiles (Optional) Maximum number of rotated files to keep (eg. "3" keeps .1, .2, .3, main file)
+ * @param maxFiles (Optional) Maximum number of rotated files to keep (eg. "3" keeps .1, .2, .3, main file). 0 keeps a single file that is deleted and restarted at maxFileSize
  * @param maxFileSize (Optional) Maximum size of each log file before rotation
  * @param rotateOnInit (Optional) Whether to rotate the existing log file on initialization
  */

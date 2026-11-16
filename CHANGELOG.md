@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Clarified `LOG_FILE_MAX_FILES` = 0 docs: the single log file is deleted and restarted at `LOG_FILE_MAX_SIZE`
+- Document serial behavior with `LOG_LEVEL_DISABLE`, the `LOG_ASSERT_ENABLE` option, and file sink buffering and flushing
+
 ### Fixed
 
+- Write `ASSERT` failures to file storage if the file log level allows `ERROR`. Flush the file sink before the panic handler runs.
+- Write `CHECK_OR_RETURN` and `CHECK_OR_RETURN_VALUE` failures to file storage if the file log level allows `WARN`
+- `APPEND_COLOR` and `APPEND_RESET_COLOR` no longer include a trailing semicolon
 - `DisableFormatLog.h` now also disables `LOG_PRINT_FILE` and `LOG_PRINTLN_FILE`
 - `CHECK_OR_RETURN` and `CHECK_OR_RETURN_VALUE` wrapped in `do { } while (0)` so they are safe in unbraced `if`/`else` statements
 
