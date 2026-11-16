@@ -162,7 +162,7 @@ static_assert(LOG_FILE_MAX_FILES >= 0,
               "LOG_FILE_MAX_FILES must be greater than or equal to 0");
 static_assert(LOG_FILE_NEW_ON_BOOT == 0 || LOG_FILE_NEW_ON_BOOT == 1,
               "LOG_FILE_NEW_ON_BOOT must be either 0 or 1");
-#endif
+#endif // LOG_FILE_ENABLE
 
 /**--------------------------------------------------------------------------------------
  * Preamble Settings
