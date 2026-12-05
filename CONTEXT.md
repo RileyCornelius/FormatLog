@@ -1,0 +1,110 @@
+# FormatLog v2: design context
+
+The shared vocabulary, module seams, and agreed architecture for the FormatLog v2.0 rewrite. All core interfaces target C++11 with no framework headers required.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Log call** | One `FMT_LOG_INFO(...)`, `LOG_INFO(...)`, or `logger.log(...)` invocation. |
+| **Payload** | The user format string with its arguments applied. `Logger` formats the payload once per log call. |
+| **LogMessage** | Record of one log call: `level`, `time`, `source`, and `payload`. `Logger` builds it and every `Sink` reads it. |
+| **Timestamp** | `uint64_t` microseconds since boot, fetched via `now()`. |
+| **Preamble** | Everything before the payload on a line: time, level, and source location. |
+| **Line** | Preamble, payload, and `FMT_LOG_EOL`. |
+| **Formatter** | Seam that appends one formatted line to a `memory_buf_t` from a `LogMessage`. One adapter in v2.0: `PreambleFormatter`. |
+| **PreambleOptions** | Struct configuring `PreambleFormatter`. Macros only supply its default member values. |
+| **Sink** | Non-templated abstract seam for log destinations. `Logger` borrows sinks in `std::array<Sink *, FMT_LOG_MAX_SINKS>`. |
+| **BaseSink** | `BaseSink<Mutex>` helper inheriting `Sink`. Owns `Mutex`, filters by level, formats via `Formatter`, and locks via `std::lock_guard<Mutex>`. |
+| **Logger** | Non-templated instantiable class. Filters by level, formats the payload once, stamps `now()`, and dispatches to its sinks. |
+| **Default logger** | Singleton `Logger` returned by `defaultLogger()` and wrapped by the `FMT_LOG_*` and `LOG_*` macros. |
+| **Mutex policy** | Template parameter `Mutex` on `BaseSink<Mutex>` providing `lock()` and `unlock()` for `std::lock_guard<Mutex>`. |
+| **Format backend** | `rileyc/FmtLib` by default or C++20 `std::format` via `FMT_LOG_USE_STD_FORMAT`. Isolated inside `fmtlog/common.h`. |
+| **Level** | Severity of a `LogMessage` and threshold of a `Logger` or `Sink`. A message passes when `message.level != Level::Off && message.level >= threshold`. |
+| **Active level** | Compile-time threshold `FMT_LOG_ACTIVE_LEVEL`. Macro calls below it compile to `((void)0)`. |
+| **Flush level** | Messages at or above it cause `Logger` to call `flush()` on every attached sink. |
+
+## Flow of one log call
+
+```text
+FMT_LOG_INFO("x={}", x)   [or LOG_INFO when FMT_LOG_SHORT_MACROS == 1]
+  -> FMT_LOG_CALL: logger.shouldLog(Level::Info)?   runtime filter, skips args when false
+     -> Logger::log
+          1. format payload once into a stack memory_buf_t
+          2. time = now()
+          3. build LogMessage{level, time, source, payload}
+          4. for each Sink: sink.log(message)
+               -> BaseSink<Mutex>::log:
+                    a. drop if !shouldLog(message.level)
+                    b. format line into a stack memory_buf_t via const Formatter
+                    c. std::lock_guard<Mutex> lock(_mutex)
+                    d. writeImpl(to_string_view(line))
+          5. if level >= flushLevel: every sink.flush()
+```
+
+Raw output flow:
+
+```text
+FMT_LOG_PRINTLN("x={}", x)
+  -> Logger::println
+       1. format text and append FMT_LOG_EOL into a stack memory_buf_t
+       2. for each Sink: sink.write(to_string_view(buf))
+            -> BaseSink<Mutex>::write:
+                 a. std::lock_guard<Mutex> lock(_mutex)
+                 b. writeImpl(text)
+```
+
+## Module map
+
+All internal headers use `snake_case` filenames under lowercase folders `src/fmtlog/` and `src/fmtlog/sinks/`.
+
+| Header | Module | Depends on framework? |
+|---|---|---|
+| `src/FormatLog.h` | Arduino library root forwarding header including `fmtlog/fmtlog.h` | forwards to `fmtlog/fmtlog.h` |
+| `src/DisableFormatLog.h` | Per-file macro silencer for `FMT_LOG_*` and `LOG_*` output macros | no |
+| `src/fmtlog/fmtlog.h` | Umbrella header, default logger, `FMT_LOG_*` macros, opt-out `LOG_*` aliases | pulls in platform sinks under `ARDUINO` or `ESP_PLATFORM` |
+| `src/fmtlog/config.h` | Default `FMT_LOG_*` macros and `static_assert` validation | no |
+| `src/fmtlog/common.h` | Format backend: `stack_buf`, `string_view_t`, `memory_buf_t`, `format_args_t`, `format_string_t`, `to_string_view`, `append`, `vformat_to`, `format_to` | uses FmtLib's `fmt.h` under `ARDUINO` |
+| `src/fmtlog/level.h` | `Level`, `LevelText`, `levelName` | no |
+| `src/fmtlog/log_message.h` | `SourceLocation`, `Timestamp`, `now`, `LogMessage` | no in header, Arduino defaults to `micros()` |
+| `src/fmtlog/formatter.h` | `Formatter` seam, `TimeFormat`, `SourceFormat`, `PreambleOptions`, `PreambleFormatter`, `defaultFormatter` | no |
+| `src/fmtlog/mutex.h` | `NullMutex`, `FreeRtosMutex`, `DefaultMutex` alias | FreeRTOS when detected |
+| `src/fmtlog/sink.h` | `Sink` seam and `BaseSink<Mutex>` adapter helper | no |
+| `src/fmtlog/logger.h` | `Logger` | no |
+| `src/fmtlog/sinks/print_sink.h` | `PrintSink`, `PrintSinkSt`, `PrintSinkMt`, `PrintSinkWith<Mutex>` for any Arduino `Print` | Arduino |
+| `src/fmtlog/sinks/idf_uart_sink.h` | `IdfUartSink`, `IdfUartSinkSt`, `IdfUartSinkMt`, `IdfUartSinkWith<Mutex>` for the ESP-IDF UART driver | ESP-IDF |
+| `src/fmtlog/sinks/file_sink.h` | Opt-in `FileSink<FileSystem, Mutex>` adapter for Arduino filesystems | Arduino FS / SD |
+
+The core under `src/fmtlog/` never includes `<Arduino.h>`. STM32 HAL and pure ESP-IDF projects can implement custom sinks without Arduino.
+
+## Decisions
+
+1. **Framework-agnostic C++11 core with separate platform adapters.** Core headers depend only on C++11 and the format backend. Arduino, ESP-IDF, and FreeRTOS adapters sit behind explicit seams and wire up automatically for the default logger via platform macros.
+2. **Payload is formatted once in `Logger`, and each `Sink` renders its own line.** Rejected: passing format arguments down to each sink and re-formatting per sink.
+3. **Virtual `Formatter` seam taking `memory_buf_t &dest` with `const format()`.** Signature is `virtual void format(const LogMessage &message, memory_buf_t &dest) const = 0;`. Keeping `format()` `const` and stateless lets multiple sinks share `defaultFormatter()` without locking. Taking `memory_buf_t &dest` directly avoids a separate `BufferBase` and `Appender` layer while `FMT_LOG_BUFFER_SIZE` is already build-wide. `PatternFormatter` and custom user formatters plug into this same seam later.
+4. **`PreambleOptions` fields and global `FMT_LOG_EOL`.** `PreambleOptions` holds `TimeFormat time` (`None`, `Millis`, `Micros`), `LevelText level` (`None`, `Letter`, `Short`, `Full`), `SourceFormat source` (`None`, `File`, `FileLine`, `FileLineFunction`), and `bool color`. Line ending is the global macro `FMT_LOG_EOL` rather than a struct field.
+5. **Color is ANSI text written by `Formatter`.** Each sink can attach a `PreambleFormatter` with `color` on or off. Rejected: storing `colorRangeStart` and `colorRangeEnd` offsets in `LogMessage`.
+6. **Uptime-only `Timestamp` (`uint64_t` microseconds) via `now()`.** Defaults to Arduino `micros()` under Arduino and `esp_timer_get_time()` under non-Arduino ESP-IDF. Always called when a log passes the logger level filter. Rejected for v2.0: a pluggable clock seam and wall-clock calendar formatting.
+7. **No logger tag or `LoggerOptions` struct.** `LogMessage` has no `tag` field. `Logger` initializes directly from `FMT_LOG_LEVEL` and `FMT_LOG_FLUSH_LEVEL` and exposes `setLevel()` and `setFlushLevel()`.
+8. **Two-layer `Sink` and `BaseSink<Mutex>` seam.** `Sink` is non-templated with virtual `log(const LogMessage &)`, virtual `write(string_view_t)`, and virtual `flush()`, so `Logger` stays non-templated and future structured sinks can override `log()` directly. `BaseSink<Mutex>` inherits `Sink`, owns `Mutex`, filters and formats in `log()`, and acquires `std::lock_guard<Mutex>` around protected `writeImpl(string_view_t)` and optional `flushImpl()`.
+9. **Prototype sink adapters without a `Basic` prefix or C++11 empty angle brackets.** `detail::PrintSink<Mutex>` and `detail::IdfUartSink<Mutex>` expose non-templated `PrintSink` and `IdfUartSink` aliases bound to `DefaultMutex`, plus `*St`, `*Mt`, and `*With<Mutex>` aliases so C++11 callers write `fmtlog::PrintSink sink(Serial);` without `<>`. `FileSink<FileSystem, Mutex = DefaultMutex>` defaults its mutex directly because callers already pass `<FileSystem>`.
+10. **Mutex auto-detection and `std::lock_guard<Mutex>`.** When FreeRTOS is detected (`ESP_PLATFORM` or `<FreeRTOS.h>` and `<semphr.h>`), `FMT_LOG_MUTEX` defaults to `FreeRtosMutex`. Otherwise it defaults to `NullMutex`. `FreeRtosMutex` uses `StaticSemaphore_t` when `configSUPPORT_STATIC_ALLOCATION` is enabled and falls back to `xSemaphoreCreateMutex()` otherwise. `BaseSink<Mutex>` uses `<mutex>`'s `std::lock_guard<Mutex>` directly, which is available outside `_GLIBCXX_HAS_GTHREADS` on all targeted non-AVR toolchains.
+11. **Non-owning sink registration with optional default Arduino sink.** Callers own sinks and `Logger` stores borrowed pointers in `std::array<Sink *, FMT_LOG_MAX_SINKS>`. Under `ARDUINO`, `FMT_LOG_DEFAULT_SINK` defaults to `1` and attaches a detachable library-owned `PrintSink(FMT_LOG_SERIAL)` to `defaultLogger()`. Non-Arduino builds default `FMT_LOG_DEFAULT_SINK` to `0`. Note: we may remove the default sink setting later and instead require callers to pass `Serial` and construct or attach a sink explicitly.
+12. **Format backend isolated in `fmtlog/common.h` with `snake_case` std/fmt aliases.** Keeps `rileyc/FmtLib` as the default dependency. When `FMT_LOG_USE_STD_FORMAT` is defined without `__cpp_lib_format`, `common.h` emits a single `#error` and `#undef`s the flag to prevent cascading errors. The `std::format` path uses `stack_buf<FMT_LOG_BUFFER_SIZE>` for stack-first storage with heap fallback.
+13. **Macro prefixes and compile-time toggles.** All native macros use `FMT_LOG_*`. `FMT_LOG_SHORT_MACROS` defaults to `1` as a pure compile-time toggle that defines `LOG_*` aliases and has no runtime representation. `FMT_LOG_ACTIVE_LEVEL` strips disabled log calls at compile time. `FMT_LOG_PRINT_ENABLE` defaults to `1` and toggles `FMT_LOG_PRINT` and `FMT_LOG_PRINTLN` independently of log levels. `FMT_LOG_CALL` checks `shouldLog(level)` before evaluating arguments.
+14. **Single-value overloads and `print`/`println`.** `Logger` provides spdlog-style `template <typename... Args>` format overloads and single-value `const T &` overloads for `log()`, `trace()` through `critical()`, `print()`, and `println()`, plus zero-argument `println()` for blank lines. `print()` and `println()` ignore `Logger::_level` and `Sink::_level`.
+15. **Setup-time configuration contract and `Level::Off` guard.** `addSink()`, `removeSink()`, `Sink::setFormatter()`, and `PreambleFormatter::setOptions()` are setup-time calls and are not synchronized with concurrent logging. We may revisit runtime reconfiguration safety later. `shouldLog(level)` always checks `level != Level::Off && level >= _level`.
+16. **Naming conventions.** Internal filenames and `common.h` std/fmt aliases use `snake_case`. Library classes use `PascalCase`, methods use `camelCase`, and private or protected member variables use a leading underscore (`_member`).
+
+### Build rule
+
+FormatLog v2 is header-only so users can configure `FMT_LOG_*` defaults either via `build_flags` or in a shared project wrapper header (such as `log.h`) that sets `#define` values before `#include <FormatLog.h>`. Every translation unit in a build must see the same `FMT_LOG_*` definitions to avoid ODR mismatches.
+
+## Deferred to later versions
+
+- **Clock seam and calendar time**: pluggable clock function or stateful RTC `Clock` seam, wall-clock Unix or local time, `std::tm` or `std::chrono::time_point` evaluation, `Elapsed` (`HH:MM:SS.mmm`) time format, and skipping `now()` when timestamps are disabled.
+- **Error handling**: `ErrorHandler` callback and error reporting across `-fno-exceptions` targets.
+- **Runtime reconfiguration concurrency**: thread-safe `addSink()`, `removeSink()`, `setFormatter()`, and `setOptions()` while logging is active.
+- **Additional formatters**: percent-sign `PatternFormatter` and custom user `Formatter` adapters.
+- **v1 utilities**: `FMT_LOG_ASSERT`, `FMT_LOG_CHECK`, panic handler, benchmark macros, stopwatch utilities, rotating file sink, and backtrace ring buffer.
+- **Format dependency**: switching from the `rileyc/FmtLib` fork to upstream `{fmt}` once Arduino build-macro constraints are resolved.

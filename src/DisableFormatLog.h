@@ -1,49 +1,58 @@
 #pragma once
 
 /**
- * Include this header AFTER FormatLog.h in a .cpp file to
- * disable all logging output macros in that translation unit only.
- * ASSERT, CHECK_OR_RETURN, and CHECK_OR_RETURN_VALUE remain active.
+ * Include this header AFTER FormatLog.h in a .cpp file to disable all
+ * logging and print output macros in that translation unit only.
  */
 
+#undef FMT_LOG_TRACE
+#define FMT_LOG_TRACE(...) ((void)0)
+
+#undef FMT_LOG_DEBUG
+#define FMT_LOG_DEBUG(...) ((void)0)
+
+#undef FMT_LOG_INFO
+#define FMT_LOG_INFO(...) ((void)0)
+
+#undef FMT_LOG_WARN
+#define FMT_LOG_WARN(...) ((void)0)
+
+#undef FMT_LOG_ERROR
+#define FMT_LOG_ERROR(...) ((void)0)
+
+#undef FMT_LOG_CRITICAL
+#define FMT_LOG_CRITICAL(...) ((void)0)
+
+#undef FMT_LOG_PRINT
+#define FMT_LOG_PRINT(...) ((void)0)
+
+#undef FMT_LOG_PRINTLN
+#define FMT_LOG_PRINTLN(...) ((void)0)
+
+#if defined(FMT_LOG_SHORT_MACROS) && FMT_LOG_SHORT_MACROS
+
 #undef LOG_TRACE
-#define LOG_TRACE(format, ...) ((void)0)
+#define LOG_TRACE(...) ((void)0)
 
 #undef LOG_DEBUG
-#define LOG_DEBUG(format, ...) ((void)0)
+#define LOG_DEBUG(...) ((void)0)
 
 #undef LOG_INFO
-#define LOG_INFO(format, ...) ((void)0)
+#define LOG_INFO(...) ((void)0)
 
 #undef LOG_WARN
-#define LOG_WARN(format, ...) ((void)0)
+#define LOG_WARN(...) ((void)0)
 
 #undef LOG_ERROR
-#define LOG_ERROR(format, ...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+
+#undef LOG_CRITICAL
+#define LOG_CRITICAL(...) ((void)0)
 
 #undef LOG_PRINT
-#define LOG_PRINT(format, ...) ((void)0)
+#define LOG_PRINT(...) ((void)0)
 
 #undef LOG_PRINTLN
-#define LOG_PRINTLN(format, ...) ((void)0)
+#define LOG_PRINTLN(...) ((void)0)
 
-#undef LOG_PRINT_FILE
-#define LOG_PRINT_FILE(format, ...) ((void)0)
-
-#undef LOG_PRINTLN_FILE
-#define LOG_PRINTLN_FILE(format, ...) ((void)0)
-
-#undef LOG_BENCHMARK
-#define LOG_BENCHMARK() ((void)0)
-
-#undef LOG_BENCHMARK_BEGIN
-#define LOG_BENCHMARK_BEGIN(label) ((void)0)
-
-#undef LOG_BENCHMARK_END
-#define LOG_BENCHMARK_END(label) ((void)0)
-
-#undef LOG_BENCHMARK_MICRO_BEGIN
-#define LOG_BENCHMARK_MICRO_BEGIN(label) ((void)0)
-
-#undef LOG_BENCHMARK_MICRO_END
-#define LOG_BENCHMARK_MICRO_END(label) ((void)0)
+#endif // FMT_LOG_SHORT_MACROS
