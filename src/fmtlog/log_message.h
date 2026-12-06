@@ -4,30 +4,26 @@
 #include "common.h"
 #include "level.h"
 
-#if defined(ESP_PLATFORM)
-#include "esp_timer.h"
-#elif defined(ARDUINO)
+#ifndef FMT_LOG_NOW
+#if defined(ARDUINO)
 #include <Arduino.h>
+#define FMT_LOG_NOW millis
 #else
-#include <chrono>
+#error "FormatLog requires ARDUINO for the default clock. Define FMT_LOG_NOW to supply a custom timestamp."
+#endif
+#endif
+
+#ifndef FMT_LOG_TIMESTAMP_TYPE
+#define FMT_LOG_TIMESTAMP_TYPE uint32_t
 #endif
 
 namespace fmtlog
 {
-    // Microseconds since boot.
-    using Timestamp = uint64_t;
+    using Timestamp = FMT_LOG_TIMESTAMP_TYPE;
 
     inline Timestamp now()
     {
-#if defined(ESP_PLATFORM)
-        return static_cast<Timestamp>(esp_timer_get_time());
-#elif defined(ARDUINO)
-        return static_cast<Timestamp>(micros());
-#else
-        return static_cast<Timestamp>(std::chrono::duration_cast<std::chrono::microseconds>(
-                                          std::chrono::steady_clock::now().time_since_epoch())
-                                          .count());
-#endif
+        return static_cast<Timestamp>(FMT_LOG_NOW());
     }
 
     struct SourceLocation

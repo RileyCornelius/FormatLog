@@ -7,18 +7,6 @@
 
 namespace fmtlog
 {
-    /**----------------------------------------------------------------------------------
-     * Formatter (seam)
-     *
-     * Appends one complete line (preamble + payload + FMT_LOG_EOL) to dest.
-     *
-     * Adapters:
-     *   PreambleFormatter   fixed layout configured by PreambleOptions (v2.0)
-     *   PatternFormatter    percent-sign pattern strings               (future)
-     *   user subclass       custom formatting                          (future)
-     *
-     * format() is const and stateless so one formatter can serve multiple sinks safely.
-     *---------------------------------------------------------------------------------*/
     class Formatter
     {
     public:
@@ -31,7 +19,7 @@ namespace fmtlog
     {
         None = FMT_LOG_TIME_NONE,
         Millis = FMT_LOG_TIME_MILLIS,
-        Micros = FMT_LOG_TIME_MICROS,
+        HHMMSS = FMT_LOG_TIME_HHMMSS,
     };
 
     enum class SourceFormat : uint8_t
@@ -140,11 +128,15 @@ namespace fmtlog
 
         if (_options.time == TimeFormat::Millis)
         {
-            fmtlog::format_to(dest, "[{:7}]", message.time / 1000);
+            fmtlog::format_to(dest, "[{:7}]", message.time);
         }
-        else if (_options.time == TimeFormat::Micros)
+        else if (_options.time == TimeFormat::HHMMSS)
         {
-            fmtlog::format_to(dest, "[{:10}]", message.time);
+            const Timestamp totalSeconds = message.time / 1000;
+            const Timestamp hours = totalSeconds / 3600;
+            const Timestamp minutes = (totalSeconds / 60) % 60;
+            const Timestamp seconds = totalSeconds % 60;
+            fmtlog::format_to(dest, "[{:02}:{:02}:{:02}]", hours, minutes, seconds);
         }
 
         const string_view_t name = levelName(message.level, _options.level);

@@ -34,7 +34,7 @@
 // Matches fmtlog::TimeFormat
 #define FMT_LOG_TIME_NONE 0
 #define FMT_LOG_TIME_MILLIS 1
-#define FMT_LOG_TIME_MICROS 2
+#define FMT_LOG_TIME_HHMMSS 2
 
 // Matches fmtlog::LevelText
 #define FMT_LOG_LEVEL_TEXT_NONE 0
@@ -120,15 +120,10 @@
  * Macros and default logger
  *-------------------------------------------------------------------------------------*/
 
-// Pure compile-time toggle: 1 defines LOG_* aliases alongside FMT_LOG_* macros.
-// Set to 0 before including FormatLog.h to opt out of LOG_* aliases.
+// Defines LOG_* aliases alongside FMT_LOG_* macros
 #ifndef FMT_LOG_SHORT_MACROS
 #define FMT_LOG_SHORT_MACROS 1
 #endif
-
-// Mutex policy for sinks is selected in fmtlog/mutex.h:
-// defaults to FreeRtosMutex when FreeRTOS is detected, otherwise NullMutex.
-// Override via build_flags: -D FMT_LOG_MUTEX=fmtlog::NullMutex
 
 /**--------------------------------------------------------------------------------------
  * Validation
@@ -140,7 +135,7 @@ static_assert(FMT_LOG_LEVEL >= FMT_LOG_LEVEL_TRACE && FMT_LOG_LEVEL <= FMT_LOG_L
               "FMT_LOG_LEVEL must be one of FMT_LOG_LEVEL_*");
 static_assert(FMT_LOG_FLUSH_LEVEL >= FMT_LOG_LEVEL_TRACE && FMT_LOG_FLUSH_LEVEL <= FMT_LOG_LEVEL_OFF,
               "FMT_LOG_FLUSH_LEVEL must be one of FMT_LOG_LEVEL_*");
-static_assert(FMT_LOG_PREAMBLE_TIME >= FMT_LOG_TIME_NONE && FMT_LOG_PREAMBLE_TIME <= FMT_LOG_TIME_MICROS,
+static_assert(FMT_LOG_PREAMBLE_TIME >= FMT_LOG_TIME_NONE && FMT_LOG_PREAMBLE_TIME <= FMT_LOG_TIME_HHMMSS,
               "FMT_LOG_PREAMBLE_TIME must be one of FMT_LOG_TIME_*");
 static_assert(FMT_LOG_PREAMBLE_LEVEL >= FMT_LOG_LEVEL_TEXT_NONE && FMT_LOG_PREAMBLE_LEVEL <= FMT_LOG_LEVEL_TEXT_FULL,
               "FMT_LOG_PREAMBLE_LEVEL must be one of FMT_LOG_LEVEL_TEXT_*");

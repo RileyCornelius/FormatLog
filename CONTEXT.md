@@ -1,6 +1,6 @@
 # FormatLog v2: design context
 
-The shared vocabulary, module seams, and agreed architecture for the FormatLog v2.0 rewrite. All core interfaces target C++11 with no framework headers required.
+The shared vocabulary, module seams, and agreed architecture for the FormatLog v2.0 rewrite. All core interfaces target C++11 with a standard library (libstdc++) and no framework headers required. AVR targets (Arduino Uno, Mega, Nano) are not supported.
 
 ## Glossary
 
@@ -9,7 +9,7 @@ The shared vocabulary, module seams, and agreed architecture for the FormatLog v
 | **Log call** | One `FMT_LOG_INFO(...)`, `LOG_INFO(...)`, or `logger.log(...)` invocation. |
 | **Payload** | The user format string with its arguments applied. `Logger` formats the payload once per log call. |
 | **LogMessage** | Record of one log call: `level`, `time`, `source`, and `payload`. `Logger` builds it and every `Sink` reads it. |
-| **Timestamp** | `uint64_t` microseconds since boot, fetched via `now()`. |
+| **Timestamp** | Milliseconds since boot (`FMT_LOG_TIMESTAMP_TYPE`, default `uint32_t`) returned by `now()` via `FMT_LOG_NOW` (`millis()` under `ARDUINO`). |
 | **Preamble** | Everything before the payload on a line: time, level, and source location. |
 | **Line** | Preamble, payload, and `FMT_LOG_EOL`. |
 | **Formatter** | Seam that appends one formatted line to a `memory_buf_t` from a `LogMessage`. One adapter in v2.0: `PreambleFormatter`. |
@@ -68,7 +68,7 @@ All internal headers use `snake_case` filenames under lowercase folders `src/fmt
 | `src/fmtlog/common.h` | Format backend: `string_view_t`, `memory_buf_t`, `format_args_t`, `format_string_t`, `to_string_view`, `append`, `make_format_args`, `vformat_to`, `format_to`, Arduino `std::formatter<String>` | uses FmtLib's `fmt.h` or `<WString.h>` under `ARDUINO` |
 | `src/fmtlog/stack_buffer.h` | `detail::StackBuffer<StackSize>` stack-first buffer with heap spill for `FMT_LOG_USE_STD_FORMAT` | no |
 | `src/fmtlog/level.h` | `Level`, `LevelText`, `levelName` | no |
-| `src/fmtlog/log_message.h` | `SourceLocation`, `Timestamp`, `now`, `LogMessage` | `esp_timer.h` under `ESP_PLATFORM`, `<Arduino.h>` under other `ARDUINO` cores, `<chrono>` otherwise |
+| `src/fmtlog/log_message.h` | `SourceLocation`, `Timestamp`, `FMT_LOG_TIMESTAMP_TYPE`, `FMT_LOG_NOW`, `now`, `LogMessage` | `<Arduino.h>` under `ARDUINO` for `millis()`; `#error` otherwise unless `FMT_LOG_NOW` is defined |
 | `src/fmtlog/formatter.h` | `Formatter` seam, `TimeFormat`, `SourceFormat`, `PreambleOptions`, `PreambleFormatter`, `defaultFormatter` | no |
 | `src/fmtlog/mutex.h` | `NullMutex`, `FreeRtosMutex`, `DefaultMutex` alias | FreeRTOS when detected |
 | `src/fmtlog/sink.h` | `Sink` seam and `BaseSink<Mutex>` adapter helper | no |
@@ -77,16 +77,16 @@ All internal headers use `snake_case` filenames under lowercase folders `src/fmt
 | `src/fmtlog/sinks/idf_uart_sink.h` | `IdfUartSink`, `IdfUartSinkSt`, `IdfUartSinkMt`, `IdfUartSinkWith<Mutex>` for the ESP-IDF UART driver | ESP-IDF |
 | `src/fmtlog/sinks/file_sink.h` | Opt-in `FileSink<FileSystem, Mutex>` adapter for Arduino filesystems | Arduino FS / SD |
 
-The core under `src/fmtlog/` includes `<Arduino.h>` only under `ARDUINO` without `ESP_PLATFORM`, for `micros()`. STM32 HAL and pure ESP-IDF projects can implement custom sinks without Arduino.
+The core under `src/fmtlog/` includes `<Arduino.h>` only in `log_message.h` under `ARDUINO` for `millis()`. Non-Arduino targets define `FMT_LOG_NOW` and implement custom sinks.
 
 ## Decisions
 
-1. **Framework-agnostic C++11 core with separate platform adapters.** Core headers depend only on C++11 and the format backend. Arduino, ESP-IDF, and FreeRTOS adapters sit behind explicit seams. Platform macros only control which adapters are available; nothing is attached automatically.
+1. **Framework-agnostic C++11 core with separate platform adapters (no AVR).** Core headers depend only on C++11 with a C++ standard library and the format backend, so 8-bit AVR boards (Uno, Mega, Nano) are out of scope. Arduino, ESP-IDF, and FreeRTOS adapters sit behind explicit seams. Platform macros only control which adapters are available; nothing is attached automatically.
 2. **Payload is formatted once in `Logger`, and each `Sink` renders its own line.** Rejected: passing format arguments down to each sink and re-formatting per sink.
 3. **Virtual `Formatter` seam taking `memory_buf_t &dest` with `const format()`.** Signature is `virtual void format(const LogMessage &message, memory_buf_t &dest) const = 0;`. Keeping `format()` `const` and stateless lets multiple sinks share `defaultFormatter()` without locking. Taking `memory_buf_t &dest` directly avoids a separate `BufferBase` and `Appender` layer while `FMT_LOG_BUFFER_SIZE` is already build-wide. `PatternFormatter` and custom user formatters plug into this same seam later.
-4. **`PreambleOptions` fields and global `FMT_LOG_EOL`.** `PreambleOptions` holds `TimeFormat time` (`None`, `Millis`, `Micros`), `LevelText level` (`None`, `Letter`, `Short`, `Full`), `SourceFormat source` (`None`, `File`, `FileLine`, `FileLineFunction`), and `bool color`. Line ending is the global macro `FMT_LOG_EOL` rather than a struct field.
+4. **`PreambleOptions` fields and global `FMT_LOG_EOL`.** `PreambleOptions` holds `TimeFormat time` (`None`, `Millis`, `HHMMSS`), `LevelText level` (`None`, `Letter`, `Short`, `Full`), `SourceFormat source` (`None`, `File`, `FileLine`, `FileLineFunction`), and `bool color`. Line ending is the global macro `FMT_LOG_EOL` rather than a struct field.
 5. **Color is ANSI text written by `Formatter`.** Each sink can attach a `PreambleFormatter` with `color` on or off. Rejected: storing `colorRangeStart` and `colorRangeEnd` offsets in `LogMessage`.
-6. **Uptime-only `Timestamp` (`uint64_t` microseconds) via `now()`.** Uses `esp_timer_get_time()` under `ESP_PLATFORM` (Arduino or not) to avoid the 32-bit `micros()` wrap, Arduino `micros()` on other Arduino cores, and `std::chrono::steady_clock` otherwise. Always called when a log passes the logger level filter. Rejected for v2.0: a pluggable clock seam and wall-clock calendar formatting.
+6. **Millisecond `Timestamp` via `millis()` under `ARDUINO`.** `Timestamp` defaults to `uint32_t` (`FMT_LOG_TIMESTAMP_TYPE`) and `now()` evaluates `FMT_LOG_NOW()`, which defaults to `millis` under `ARDUINO` and triggers `#error` otherwise unless the user defines `FMT_LOG_NOW`. `PreambleFormatter` renders `[   1234]` for `TimeFormat::Millis` and `[HH:MM:SS]` for `TimeFormat::HHMMSS`. Rejected for v2.0: built-in `<chrono>`/`std::tm` clocks and wall-clock calendar formatting.
 7. **No logger tag or `LoggerOptions` struct.** `LogMessage` has no `tag` field. `Logger` initializes directly from `FMT_LOG_LEVEL` and `FMT_LOG_FLUSH_LEVEL` and exposes `setLevel()` and `setFlushLevel()`.
 8. **Two-layer `Sink` and `BaseSink<Mutex>` seam.** `Sink` is non-templated with virtual `log(const LogMessage &)`, virtual `write(string_view_t)`, and virtual `flush()`, so `Logger` stays non-templated and future structured sinks can override `log()` directly. `BaseSink<Mutex>` inherits `Sink`, owns `Mutex`, filters and formats in `log()`, and acquires `std::lock_guard<Mutex>` around protected `writeImpl(string_view_t)` and optional `flushImpl()`. Sinks borrow their `Formatter`; constructors and `setFormatter()` delete rvalue overloads so temporaries are rejected.
 9. **Prototype sink adapters without a `Basic` prefix or C++11 empty angle brackets.** `detail::PrintSink<Mutex>` and `detail::IdfUartSink<Mutex>` expose non-templated `PrintSink` and `IdfUartSink` aliases bound to `DefaultMutex`, plus `*St`, `*Mt`, and `*With<Mutex>` aliases so C++11 callers write `fmtlog::PrintSink sink(Serial);` without `<>`. `FileSink<FileSystem, Mutex = DefaultMutex>` defaults its mutex directly because callers already pass `<FileSystem>`.
@@ -104,7 +104,7 @@ FormatLog v2 is header-only so users can configure `FMT_LOG_*` defaults either v
 
 ## Deferred to later versions
 
-- **Clock seam and calendar time**: pluggable clock function or stateful RTC `Clock` seam, wall-clock Unix or local time, `std::tm` or `std::chrono::time_point` evaluation, `Elapsed` (`HH:MM:SS.mmm`) time format, and skipping `now()` when timestamps are disabled.
+- **Clock seam**: runtime or stateful RTC `Clock` interface and skipping `now()` when no sink formats timestamps.
 - **Error handling**: `ErrorHandler` callback and error reporting across `-fno-exceptions` targets.
 - **Runtime reconfiguration concurrency**: thread-safe `addSink()`, `removeSink()`, `setFormatter()`, and `setOptions()` while logging is active.
 - **Additional formatters**: percent-sign `PatternFormatter` and custom user `Formatter` adapters.

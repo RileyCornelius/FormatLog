@@ -10,6 +10,7 @@
 
 namespace fmtlog
 {
+    class Logger
     {
     public:
         Logger()
