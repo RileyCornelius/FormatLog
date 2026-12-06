@@ -3,7 +3,7 @@
 /**--------------------------------------------------------------------------------------
  * Mutex policy
  *
- * BaseSink<Mutex> locks via std::lock_guard<Mutex>, which requires only lock() and
+ * MutexSink<Mutex> locks via std::lock_guard<Mutex>, which requires only lock() and
  * unlock(). FreeRTOS is auto-detected and selected as DefaultMutex when available;
  * otherwise NullMutex is used. Override with -D FMT_LOG_MUTEX=YourMutex.
  *-------------------------------------------------------------------------------------*/

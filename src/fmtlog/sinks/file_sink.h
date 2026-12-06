@@ -30,7 +30,7 @@ namespace fmtlog
     using FileOf = decltype(std::declval<FileSystem &>().open(static_cast<const char *>(nullptr), FMT_LOG_FILE_APPEND_MODE));
 
     template <typename FileSystem, typename Mutex = DefaultMutex>
-    class FileSink : public BaseSink<Mutex>
+    class FileSink : public MutexSink<Mutex>
     {
     public:
         // fs and path are borrowed and must outlive the sink. Does not open the file.
@@ -44,7 +44,7 @@ namespace fmtlog
         bool isOpen() const;
 
     protected:
-        using BaseSink<Mutex>::_mutex;
+        using MutexSink<Mutex>::_mutex;
 
         void writeImpl(string_view_t data) override;
         void flushImpl() override;
@@ -58,7 +58,7 @@ namespace fmtlog
 
     template <typename FileSystem, typename Mutex>
     FileSink<FileSystem, Mutex>::FileSink(FileSystem &fs, const char *path, const Formatter &formatter)
-        : BaseSink<Mutex>(formatter), _fs(fs), _path(path), _file() {}
+        : MutexSink<Mutex>(formatter), _fs(fs), _path(path), _file() {}
 
     template <typename FileSystem, typename Mutex>
     FileSink<FileSystem, Mutex>::~FileSink()

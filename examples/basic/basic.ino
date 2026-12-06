@@ -1,4 +1,3 @@
-// Logs through the default logger on Serial.
 #include <FormatLog.h>
 
 void setup()
@@ -7,7 +6,7 @@ void setup()
     LOG_ADD_SERIAL_SINK(Serial);
     delay(1000);
 
-    fmtlog::instance().print("Starting up...\n");
+    fmtlog::println("Starting up...");
 
     LOG_TRACE("Trace message");
     LOG_DEBUG("Debug value: {}", 42);

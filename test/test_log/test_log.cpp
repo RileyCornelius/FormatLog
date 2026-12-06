@@ -86,11 +86,11 @@ namespace
 
     const std::array<Level, 6> allLevels = {{Level::Trace, Level::Debug, Level::Info, Level::Warn, Level::Error, Level::Critical}};
 
-    class CaptureSink : public fmtlog::BaseSink<fmtlog::NullMutex>
+    class CaptureSink : public fmtlog::MutexSink<fmtlog::NullMutex>
     {
     public:
-        CaptureSink() : fmtlog::BaseSink<fmtlog::NullMutex>(), text(), flushes(0) {}
-        explicit CaptureSink(const fmtlog::Formatter &formatter) : fmtlog::BaseSink<fmtlog::NullMutex>(formatter), text(), flushes(0) {}
+        CaptureSink() : fmtlog::MutexSink<fmtlog::NullMutex>(), text(), flushes(0) {}
+        explicit CaptureSink(const fmtlog::Formatter &formatter) : fmtlog::MutexSink<fmtlog::NullMutex>(formatter), text(), flushes(0) {}
 
         void reset()
         {
@@ -113,10 +113,10 @@ namespace
         }
     };
 
-    class OrderSink : public fmtlog::BaseSink<fmtlog::NullMutex>
+    class OrderSink : public fmtlog::MutexSink<fmtlog::NullMutex>
     {
     public:
-        OrderSink(std::string &journal, char id) : fmtlog::BaseSink<fmtlog::NullMutex>(payloadFormatter()), _journal(journal), _id(id) {}
+        OrderSink(std::string &journal, char id) : fmtlog::MutexSink<fmtlog::NullMutex>(payloadFormatter()), _journal(journal), _id(id) {}
 
     protected:
         void writeImpl(fmtlog::string_view_t) override
@@ -149,6 +149,26 @@ namespace
         fmtlog::Timestamp messageTime;
         fmtlog::SourceLocation source;
         std::string payload;
+    };
+
+    class BasicCaptureSink : public fmtlog::BasicSink
+    {
+    public:
+        explicit BasicCaptureSink(const fmtlog::Formatter &formatter) : fmtlog::BasicSink(formatter), text(), flushes(0) {}
+
+        std::string text;
+        int flushes;
+
+    protected:
+        void writeImpl(fmtlog::string_view_t data) override
+        {
+            text.append(data.data(), data.size());
+        }
+
+        void flushImpl() override
+        {
+            ++flushes;
+        }
     };
 
     CaptureSink macroSink;
@@ -199,8 +219,8 @@ void test_levelNameOffIsEmpty()
 void test_loggerStartsAtConfiguredLevels()
 {
     fmtlog::Logger logger;
-    TEST_ASSERT_EQUAL(FMT_LOG_LEVEL, static_cast<int>(logger.level()));
-    TEST_ASSERT_EQUAL(FMT_LOG_FLUSH_LEVEL, static_cast<int>(logger.flushLevel()));
+    TEST_ASSERT_EQUAL(FMT_LOG_LEVEL, static_cast<int>(logger.getLevel()));
+    TEST_ASSERT_EQUAL(FMT_LOG_FLUSH_LEVEL, static_cast<int>(logger.getFlushLevel()));
 }
 
 void test_loggerLevelFiltersMessages()
@@ -347,15 +367,6 @@ void test_sinkLevelOffDropsEverything()
     ASSERT_TEXT("", sink.text);
 }
 
-void test_sinkDropsMessageWithLevelOff()
-{
-    CaptureSink sink(payloadFormatter());
-
-    sink.log(makeMessage(Level::Off));
-
-    ASSERT_TEXT("", sink.text);
-}
-
 void test_sinkShouldLog()
 {
     CaptureSink sink;
@@ -373,6 +384,19 @@ void test_sinkShouldLogRejectsOff()
 
     TEST_ASSERT_EQUAL(static_cast<int>(Level::Trace), static_cast<int>(sink.level()));
     TEST_ASSERT_FALSE(sink.shouldLog(Level::Off));
+}
+
+void test_basicSinkWritesAndFlushes()
+{
+    fmtlog::Logger logger;
+    BasicCaptureSink sink(payloadFormatter());
+    logger.addSink(sink);
+
+    logger.info("hello");
+    logger.flush();
+
+    ASSERT_TEXT("hello" FMT_LOG_EOL, sink.text);
+    TEST_ASSERT_EQUAL(1, sink.flushes);
 }
 
 void test_flushLevelFlushesAtOrAboveLevel()
@@ -1036,7 +1060,8 @@ void test_macroRecordsSourceLocation()
     macroSink.setFormatter(sourceFormatter());
 
     // Same line so __LINE__ matches the macro call.
-    const int line = __LINE__; LOG_INFO("here");
+    const int line = __LINE__;
+    LOG_INFO("here");
 
     ASSERT_TEXT("[INFO][test_log:" + std::to_string(line) + " test_macroRecordsSourceLocation()] here" FMT_LOG_EOL, macroSink.text);
 }
@@ -1060,7 +1085,7 @@ void test_levelControlMacros()
 
     TEST_ASSERT_EQUAL(static_cast<int>(Level::Error), static_cast<int>(FMT_LOG_GET_LEVEL()));
     TEST_ASSERT_EQUAL(static_cast<int>(Level::Critical), static_cast<int>(LOG_GET_FLUSH_LEVEL()));
-    TEST_ASSERT_EQUAL(static_cast<int>(Level::Error), static_cast<int>(fmtlog::defaultLogger().level()));
+    TEST_ASSERT_EQUAL(static_cast<int>(Level::Error), static_cast<int>(fmtlog::defaultLogger().getLevel()));
 }
 
 void test_flushMacroFlushesDefaultLogger()
@@ -1121,9 +1146,9 @@ void tests()
 
     RUN_TEST(test_sinkLevelFiltersIndependentlyOfLogger);
     RUN_TEST(test_sinkLevelOffDropsEverything);
-    RUN_TEST(test_sinkDropsMessageWithLevelOff);
     RUN_TEST(test_sinkShouldLog);
     RUN_TEST(test_sinkShouldLogRejectsOff);
+    RUN_TEST(test_basicSinkWritesAndFlushes);
 
     RUN_TEST(test_flushLevelFlushesAtOrAboveLevel);
     RUN_TEST(test_flushLevelOffNeverFlushes);

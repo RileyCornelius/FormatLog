@@ -10,7 +10,7 @@ namespace fmtlog
         // Writes lines to any Arduino Print (Serial, Serial1, USB CDC, WiFiClient, EthernetClient).
         // out is borrowed and must outlive the sink. Call begin() on the stream yourself.
         template <typename Mutex>
-        class PrintSink : public BaseSink<Mutex>
+        class PrintSink : public MutexSink<Mutex>
         {
         public:
             explicit PrintSink(Print &out, const Formatter &formatter = defaultFormatter());
@@ -26,7 +26,7 @@ namespace fmtlog
     } // namespace detail
 
     template <typename Mutex>
-    detail::PrintSink<Mutex>::PrintSink(Print &out, const Formatter &formatter) : BaseSink<Mutex>(formatter), _out(out) {}
+    detail::PrintSink<Mutex>::PrintSink(Print &out, const Formatter &formatter) : MutexSink<Mutex>(formatter), _out(out) {}
 
     template <typename Mutex>
     void detail::PrintSink<Mutex>::writeImpl(string_view_t data)

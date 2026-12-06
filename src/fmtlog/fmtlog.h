@@ -1,13 +1,5 @@
 #pragma once
 
-/**--------------------------------------------------------------------------------------
- * FormatLog v2
- *
- * Umbrella header: configuration, core types, default logger, FMT_LOG_* macros, and
- * opt-out LOG_* short aliases. Core headers in src/fmtlog/ do not require Arduino;
- * platform sinks are included under ARDUINO and ESP_PLATFORM.
- *-------------------------------------------------------------------------------------*/
-
 #include "config.h"
 #include "common.h"
 #include "level.h"
@@ -43,10 +35,22 @@ namespace fmtlog
         defaultLogger().trace(format, std::forward<Args>(args)...);
     }
 
+    template <typename T>
+    inline void trace(const T &value)
+    {
+        defaultLogger().trace(value);
+    }
+
     template <typename... Args>
     inline void debug(format_string_t<Args...> format, Args &&...args)
     {
         defaultLogger().debug(format, std::forward<Args>(args)...);
+    }
+
+    template <typename T>
+    inline void debug(const T &value)
+    {
+        defaultLogger().debug(value);
     }
 
     template <typename... Args>
@@ -55,16 +59,34 @@ namespace fmtlog
         defaultLogger().info(format, std::forward<Args>(args)...);
     }
 
+    template <typename T>
+    inline void info(const T &value)
+    {
+        defaultLogger().info(value);
+    }
+
     template <typename... Args>
     inline void warn(format_string_t<Args...> format, Args &&...args)
     {
         defaultLogger().warn(format, std::forward<Args>(args)...);
     }
 
+    template <typename T>
+    inline void warn(const T &value)
+    {
+        defaultLogger().warn(value);
+    }
+
     template <typename... Args>
     inline void error(format_string_t<Args...> format, Args &&...args)
     {
         defaultLogger().error(format, std::forward<Args>(args)...);
+    }
+
+    template <typename T>
+    inline void error(const T &value)
+    {
+        defaultLogger().error(value);
     }
 
     template <typename... Args>
@@ -74,64 +96,40 @@ namespace fmtlog
     }
 
     template <typename T>
-    inline void trace(const T &value)
-    {
-        defaultLogger().trace(value);
-    }
-
-    template <typename T>
-    inline void debug(const T &value)
-    {
-        defaultLogger().debug(value);
-    }
-
-    template <typename T>
-    inline void info(const T &value)
-    {
-        defaultLogger().info(value);
-    }
-
-    template <typename T>
-    inline void warn(const T &value)
-    {
-        defaultLogger().warn(value);
-    }
-
-    template <typename T>
-    inline void error(const T &value)
-    {
-        defaultLogger().error(value);
-    }
-
-    template <typename T>
     inline void critical(const T &value)
     {
         defaultLogger().critical(value);
     }
 
     template <typename... Args>
-    inline void log(const SourceLocation &source, Level level, format_string_t<Args...> format, Args &&...args)
+    inline void print(format_string_t<Args...> format, Args &&...args)
     {
-        defaultLogger().log(source, level, format, std::forward<Args>(args)...);
+        defaultLogger().print(format, std::forward<Args>(args)...);
     }
 
     template <typename T>
-    inline void log(const SourceLocation &source, Level level, const T &value)
+    inline void print(const T &value)
     {
-        defaultLogger().log(source, level, value);
+        defaultLogger().print(value);
     }
 
     template <typename... Args>
-    inline void log(Level level, format_string_t<Args...> format, Args &&...args)
+    inline void println(format_string_t<Args...> format, Args &&...args)
     {
-        defaultLogger().log(SourceLocation(), level, format, std::forward<Args>(args)...);
+        defaultLogger().println(format, std::forward<Args>(args)...);
     }
 
     template <typename T>
-    inline void log(Level level, const T &value)
+    inline void println(const T &value)
     {
-        defaultLogger().log(SourceLocation(), level, value);
+        defaultLogger().println(value);
     }
+
+    inline void println()
+    {
+        defaultLogger().println();
+    }
+
 } // namespace fmtlog
 
 /**--------------------------------------------------------------------------------------
@@ -201,9 +199,9 @@ namespace fmtlog
 #define FMT_LOG_ADD_SINK(sink) FMT_LOG_LOGGER.addSink(sink)
 #define FMT_LOG_REMOVE_SINK(sink) FMT_LOG_LOGGER.removeSink(sink)
 #define FMT_LOG_SET_LEVEL(level) FMT_LOG_LOGGER.setLevel(level)
-#define FMT_LOG_GET_LEVEL() FMT_LOG_LOGGER.level()
+#define FMT_LOG_GET_LEVEL() FMT_LOG_LOGGER.getLevel()
 #define FMT_LOG_SET_FLUSH_LEVEL(level) FMT_LOG_LOGGER.setFlushLevel(level)
-#define FMT_LOG_GET_FLUSH_LEVEL() FMT_LOG_LOGGER.flushLevel()
+#define FMT_LOG_GET_FLUSH_LEVEL() FMT_LOG_LOGGER.getFlushLevel()
 #define FMT_LOG_FLUSH() FMT_LOG_LOGGER.flush()
 
 #if defined(ARDUINO)
