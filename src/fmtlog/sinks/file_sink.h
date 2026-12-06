@@ -43,11 +43,11 @@ namespace fmtlog
         void close();
         bool isOpen() const;
 
+        void write(string_view_t data) override;
+        void flush() override;
+
     protected:
         using MutexSink<Mutex>::_mutex;
-
-        void writeImpl(string_view_t data) override;
-        void flushImpl() override;
 
         void closeFile();
 
@@ -89,8 +89,9 @@ namespace fmtlog
     }
 
     template <typename FileSystem, typename Mutex>
-    void FileSink<FileSystem, Mutex>::writeImpl(string_view_t data)
+    void FileSink<FileSystem, Mutex>::write(string_view_t data)
     {
+        std::lock_guard<Mutex> lock(_mutex);
         if (_file)
         {
             _file.write(reinterpret_cast<const uint8_t *>(data.data()), data.size());
@@ -98,8 +99,9 @@ namespace fmtlog
     }
 
     template <typename FileSystem, typename Mutex>
-    void FileSink<FileSystem, Mutex>::flushImpl()
+    void FileSink<FileSystem, Mutex>::flush()
     {
+        std::lock_guard<Mutex> lock(_mutex);
         if (_file)
         {
             _file.flush();

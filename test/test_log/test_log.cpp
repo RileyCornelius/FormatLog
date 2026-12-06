@@ -101,25 +101,25 @@ namespace
         std::string text;
         int flushes;
 
-    protected:
-        void writeImpl(fmtlog::string_view_t data) override
+        void write(fmtlog::string_view_t data) override
         {
+            std::lock_guard<fmtlog::NullMutex> lock(_mutex);
             text.append(data.data(), data.size());
         }
 
-        void flushImpl() override
+        void flush() override
         {
+            std::lock_guard<fmtlog::NullMutex> lock(_mutex);
             ++flushes;
         }
     };
 
-    class OrderSink : public fmtlog::MutexSink<fmtlog::NullMutex>
+    class OrderSink : public fmtlog::BasicSink
     {
     public:
-        OrderSink(std::string &journal, char id) : fmtlog::MutexSink<fmtlog::NullMutex>(payloadFormatter()), _journal(journal), _id(id) {}
+        OrderSink(std::string &journal, char id) : fmtlog::BasicSink(payloadFormatter()), _journal(journal), _id(id) {}
 
-    protected:
-        void writeImpl(fmtlog::string_view_t) override
+        void write(fmtlog::string_view_t) override
         {
             _journal.push_back(_id);
         }
@@ -132,7 +132,7 @@ namespace
     class RecordingSink : public fmtlog::Sink
     {
     public:
-        RecordingSink() : messageLevel(Level::Off), messageTime(0), source(), payload() {}
+        RecordingSink() : messageLevel(Level::Off), messageTime(0), source(), payload(), _level(Level::Trace) {}
 
         void log(const fmtlog::LogMessage &message) override
         {
@@ -145,10 +145,17 @@ namespace
         void write(fmtlog::string_view_t) override {}
         void flush() override {}
 
+        void setLevel(Level level) override { _level = level; }
+        Level level() const override { return _level; }
+        bool shouldLog(Level level) const override { return level != Level::Off && level >= _level; }
+
         Level messageLevel;
         fmtlog::Timestamp messageTime;
         fmtlog::SourceLocation source;
         std::string payload;
+
+    private:
+        Level _level;
     };
 
     class BasicCaptureSink : public fmtlog::BasicSink
@@ -156,19 +163,18 @@ namespace
     public:
         explicit BasicCaptureSink(const fmtlog::Formatter &formatter) : fmtlog::BasicSink(formatter), text(), flushes(0) {}
 
-        std::string text;
-        int flushes;
-
-    protected:
-        void writeImpl(fmtlog::string_view_t data) override
+        void write(fmtlog::string_view_t data) override
         {
             text.append(data.data(), data.size());
         }
 
-        void flushImpl() override
+        void flush() override
         {
             ++flushes;
         }
+
+        std::string text;
+        int flushes;
     };
 
     CaptureSink macroSink;

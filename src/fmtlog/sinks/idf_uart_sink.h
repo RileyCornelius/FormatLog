@@ -2,6 +2,7 @@
 
 #if defined(ESP_PLATFORM)
 
+#include <mutex>
 #include "driver/uart.h"
 #include "../sink.h"
 
@@ -23,11 +24,12 @@ namespace fmtlog
             explicit IdfUartSink(uart_port_t port, const Formatter &formatter = defaultFormatter());
             IdfUartSink(uart_port_t port, const Formatter &&) = delete;
 
-        protected:
-            void writeImpl(string_view_t data) override;
-            void flushImpl() override;
+            void write(string_view_t data) override;
+            void flush() override;
 
         private:
+            using MutexSink<Mutex>::_mutex;
+
             uart_port_t _port;
         };
     } // namespace detail
@@ -36,14 +38,16 @@ namespace fmtlog
     detail::IdfUartSink<Mutex>::IdfUartSink(uart_port_t port, const Formatter &formatter) : MutexSink<Mutex>(formatter), _port(port) {}
 
     template <typename Mutex>
-    void detail::IdfUartSink<Mutex>::writeImpl(string_view_t data)
+    void detail::IdfUartSink<Mutex>::write(string_view_t data)
     {
+        std::lock_guard<Mutex> lock(_mutex);
         uart_write_bytes(_port, data.data(), data.size());
     }
 
     template <typename Mutex>
-    void detail::IdfUartSink<Mutex>::flushImpl()
+    void detail::IdfUartSink<Mutex>::flush()
     {
+        std::lock_guard<Mutex> lock(_mutex);
         uart_wait_tx_done(_port, pdMS_TO_TICKS(FMT_LOG_UART_FLUSH_TIMEOUT_MS));
     }
 

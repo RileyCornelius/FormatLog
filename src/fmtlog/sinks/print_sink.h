@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <mutex>
 #include "../sink.h"
 
 namespace fmtlog
@@ -16,11 +17,12 @@ namespace fmtlog
             explicit PrintSink(Print &out, const Formatter &formatter = defaultFormatter());
             PrintSink(Print &out, const Formatter &&) = delete;
 
-        protected:
-            void writeImpl(string_view_t data) override;
-            void flushImpl() override;
+            void write(string_view_t data) override;
+            void flush() override;
 
         private:
+            using MutexSink<Mutex>::_mutex;
+
             Print &_out;
         };
     } // namespace detail
@@ -29,14 +31,16 @@ namespace fmtlog
     detail::PrintSink<Mutex>::PrintSink(Print &out, const Formatter &formatter) : MutexSink<Mutex>(formatter), _out(out) {}
 
     template <typename Mutex>
-    void detail::PrintSink<Mutex>::writeImpl(string_view_t data)
+    void detail::PrintSink<Mutex>::write(string_view_t data)
     {
+        std::lock_guard<Mutex> lock(_mutex);
         _out.write(reinterpret_cast<const uint8_t *>(data.data()), data.size());
     }
 
     template <typename Mutex>
-    void detail::PrintSink<Mutex>::flushImpl()
+    void detail::PrintSink<Mutex>::flush()
     {
+        std::lock_guard<Mutex> lock(_mutex);
         _out.flush();
     }
 
