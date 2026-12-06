@@ -5,6 +5,11 @@
 #include "driver/uart.h"
 #include "../sink.h"
 
+// Upper bound in milliseconds that flush() waits for the UART TX FIFO to drain.
+#ifndef FMT_LOG_UART_FLUSH_TIMEOUT_MS
+#define FMT_LOG_UART_FLUSH_TIMEOUT_MS 100
+#endif
+
 namespace fmtlog
 {
     namespace detail
@@ -16,6 +21,7 @@ namespace fmtlog
         {
         public:
             explicit IdfUartSink(uart_port_t port, const Formatter &formatter = defaultFormatter());
+            IdfUartSink(uart_port_t port, const Formatter &&) = delete;
 
         protected:
             void writeImpl(string_view_t data) override;
@@ -25,6 +31,21 @@ namespace fmtlog
             uart_port_t _port;
         };
     } // namespace detail
+
+    template <typename Mutex>
+    detail::IdfUartSink<Mutex>::IdfUartSink(uart_port_t port, const Formatter &formatter) : BaseSink<Mutex>(formatter), _port(port) {}
+
+    template <typename Mutex>
+    void detail::IdfUartSink<Mutex>::writeImpl(string_view_t data)
+    {
+        uart_write_bytes(_port, data.data(), data.size());
+    }
+
+    template <typename Mutex>
+    void detail::IdfUartSink<Mutex>::flushImpl()
+    {
+        uart_wait_tx_done(_port, pdMS_TO_TICKS(FMT_LOG_UART_FLUSH_TIMEOUT_MS));
+    }
 
     using IdfUartSink = detail::IdfUartSink<DefaultMutex>;
     using IdfUartSinkSt = detail::IdfUartSink<NullMutex>;

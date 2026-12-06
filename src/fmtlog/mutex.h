@@ -14,6 +14,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #define FMT_LOG_HAS_FREERTOS 1
+#elif defined(ARDUINO_ARCH_RP2040) && !defined(__FREERTOS)
+// arduino-pico always ships a FreeRTOS.h that #errors unless __FREERTOS is defined.
 #elif defined(__has_include)
 #if __has_include(<FreeRTOS.h>) && __has_include(<semphr.h>)
 #include <FreeRTOS.h>
@@ -56,13 +58,37 @@ namespace fmtlog
 #endif
         SemaphoreHandle_t _handle;
     };
+
+#if defined(configSUPPORT_STATIC_ALLOCATION) && configSUPPORT_STATIC_ALLOCATION
+    inline FreeRtosMutex::FreeRtosMutex() : _handle(xSemaphoreCreateMutexStatic(&_storage)) {}
+#else
+    inline FreeRtosMutex::FreeRtosMutex() : _handle(xSemaphoreCreateMutex()) {}
+#endif
+
+    inline FreeRtosMutex::~FreeRtosMutex()
+    {
+        if (_handle != nullptr)
+        {
+            vSemaphoreDelete(_handle);
+        }
+    }
+
+    inline void FreeRtosMutex::lock()
+    {
+        xSemaphoreTake(_handle, portMAX_DELAY);
+    }
+
+    inline void FreeRtosMutex::unlock()
+    {
+        xSemaphoreGive(_handle);
+    }
 #endif
 
 #ifndef FMT_LOG_MUTEX
 #if FMT_LOG_HAS_FREERTOS
-#define FMT_LOG_MUTEX ::fmtlog::FreeRtosMutex
+#define FMT_LOG_MUTEX fmtlog::FreeRtosMutex
 #else
-#define FMT_LOG_MUTEX ::fmtlog::NullMutex
+#define FMT_LOG_MUTEX fmtlog::NullMutex
 #endif
 #endif
 

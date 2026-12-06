@@ -5,8 +5,6 @@
 
 namespace fmtlog
 {
-    // Severity of a LogMessage and threshold of a Logger or Sink.
-    // A message passes when message.level >= threshold. Off silences all output.
     enum class Level : uint8_t
     {
         Trace = FMT_LOG_LEVEL_TRACE,
@@ -18,7 +16,6 @@ namespace fmtlog
         Off = FMT_LOG_LEVEL_OFF,
     };
 
-    // How a level is rendered in the preamble.
     enum class LevelText : uint8_t
     {
         None = FMT_LOG_LEVEL_TEXT_NONE,
@@ -27,6 +24,21 @@ namespace fmtlog
         Full = FMT_LOG_LEVEL_TEXT_FULL,     // "TRACE"
     };
 
-    string_view_t levelName(Level level, LevelText text);
+    inline string_view_t levelName(Level level, LevelText text)
+    {
+        static const char *const names[3][6] = {
+            {"T", "D", "I", "W", "E", "C"},
+            {"TRAC", "DBUG", "INFO", "WARN", "EROR", "CRIT"},
+            {"TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL"},
+        };
+
+        const uint8_t row = static_cast<uint8_t>(text);
+        const uint8_t column = static_cast<uint8_t>(level);
+        if (row == 0 || row > 3 || column >= 6)
+        {
+            return string_view_t(); // None or invalid level
+        }
+        return string_view_t(names[row - 1][column]);
+    }
 
 } // namespace fmtlog

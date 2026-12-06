@@ -4,15 +4,32 @@
 #include "common.h"
 #include "level.h"
 
+#if defined(ESP_PLATFORM)
+#include "esp_timer.h"
+#elif defined(ARDUINO)
+#include <Arduino.h>
+#else
+#include <chrono>
+#endif
+
 namespace fmtlog
 {
     // Microseconds since boot.
     using Timestamp = uint64_t;
 
-    // Monotonic uptime since boot. Defaults to Arduino micros() under ARDUINO
-    Timestamp micros();
+    inline Timestamp now()
+    {
+#if defined(ESP_PLATFORM)
+        return static_cast<Timestamp>(esp_timer_get_time());
+#elif defined(ARDUINO)
+        return static_cast<Timestamp>(micros());
+#else
+        return static_cast<Timestamp>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                          std::chrono::steady_clock::now().time_since_epoch())
+                                          .count());
+#endif
+    }
 
-    // Call site location. Empty (line == 0) when omitted.
     struct SourceLocation
     {
         const char *file;
@@ -26,8 +43,6 @@ namespace fmtlog
         constexpr bool empty() const { return line == 0; }
     };
 
-    // One log call after the user format string has been applied.
-    // payload points into Logger's stack buffer and is valid only during Sink::log().
     struct LogMessage
     {
         Level level;

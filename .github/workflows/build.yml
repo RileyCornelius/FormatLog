@@ -83,44 +83,8 @@ jobs:
               source-url: ${{ matrix.index }}
           sketch-paths: |
             - examples/basic
-            - examples/advanced
-            - examples/assert
-            - examples/benchmark
             - examples/preamble
-          libraries: |
-            - source-path: ./
-            - name: FmtLib
-          verbose: true
-
-  file_storage:
-    name: "Build File Storage: ${{ matrix.board.arch }}:${{ matrix.board.name }}"
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        board:
-          - vendor: esp32
-            arch: esp32
-            name: esp32
-          - vendor: esp32
-            arch: esp32
-            name: esp32s3
-        include:
-          - index: https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
-            board:
-              vendor: esp32
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compile file storage example
-        uses: arduino/compile-sketches@v1
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          fqbn: ${{ matrix.board.vendor }}:${{ matrix.board.arch }}:${{ matrix.board.name }}
-          platforms: |
-            - name: ${{ matrix.board.vendor }}:${{ matrix.board.arch }}
-              source-url: ${{ matrix.index }}
-          sketch-paths: |
-            - examples/file_storage
+            - examples/multi_sink
           libraries: |
             - source-path: ./
             - name: FmtLib

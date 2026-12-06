@@ -1,112 +1,108 @@
 #pragma once
 
-/**--------------------------------------------------------------------------------------
- * Format backend
- *
- * Isolates {fmt} and std::format behind snake_case aliases and helper declarations so
- * switching backends touches only this file.
- *
- *   default                  rileyc/FmtLib (C++11)
- *   FMT_LOG_USE_STD_FORMAT    std::format (C++20, __cpp_lib_format); #error otherwise
- *-------------------------------------------------------------------------------------*/
-
+#include <iterator>
 #include <stddef.h>
-#include <stdint.h>
 #include "config.h"
 
 #if defined(FMT_LOG_USE_STD_FORMAT)
-
-#if defined(__has_include)
-#if __has_include(<format>)
+#if defined(__has_include) && __has_include(<format>)
 #include <format>
 #endif
+// libstdc++ 13 and 14 ship std::format_string while reporting __cpp_lib_format 202110L.
+#if !defined(__cpp_lib_format) || \
+    (__cpp_lib_format < 202207L && (!defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE < 13))
+#error "FMT_LOG_USE_STD_FORMAT requires C++20 <format> with std::format_string"
 #endif
-
-#if !defined(__cpp_lib_format)
-#error "FMT_LOG_USE_STD_FORMAT requires C++20 <format>"
-#undef FMT_LOG_USE_STD_FORMAT
-#endif
-
-#endif
-
-#if defined(FMT_LOG_USE_STD_FORMAT)
-
-#include <array>
-#include <iterator>
-#include <string>
 #include <string_view>
-
+#include "stack_buffer.h"
+#if defined(ARDUINO)
+#include <WString.h>
+#endif
 #elif defined(ARDUINO)
-
 #include <fmt.h>
-
 #else
-
 #include <fmt/format.h>
+#endif
 
+#if defined(FMT_LOG_USE_STD_FORMAT) && defined(ARDUINO)
+namespace std
+{
+    template <>
+    struct formatter<String, char> : formatter<string_view, char>
+    {
+        template <typename FormatContext>
+        auto format(const String &value, FormatContext &ctx) const -> decltype(ctx.out())
+        {
+            const char *data = value.c_str();
+            return formatter<string_view, char>::format(string_view(data != nullptr ? data : "", value.length()), ctx);
+        }
+    };
+}
 #endif
 
 namespace fmtlog
 {
-#if defined(FMT_LOG_USE_STD_FORMAT)
-
-    // Stack-allocated char buffer with heap fallback, matching fmt::basic_memory_buffer.
-    template <size_t StackSize = FMT_LOG_BUFFER_SIZE>
-    class stack_buf
+    namespace detail
     {
-    public:
-        using value_type = char;
-
-        stack_buf();
-        stack_buf(const stack_buf &) = delete;
-        stack_buf &operator=(const stack_buf &) = delete;
-
-        void push_back(char c);
-        void append(const char *begin, const char *end);
-        void clear() noexcept;
-
-        const char *data() const noexcept;
-        char *data() noexcept;
-        size_t size() const noexcept;
-
-    private:
-        void spill_to_heap();
-
-        std::array<char, StackSize> _stack;
-        size_t _size;
-        bool _on_heap;
-        std::string _heap;
-    };
-
-    using string_view_t = std::string_view;
-    using memory_buf_t = stack_buf<FMT_LOG_BUFFER_SIZE>;
-    using format_args_t = std::format_args;
-
-#if __cpp_lib_format >= 202207L
-    template <typename... Args>
-    using format_string_t = std::format_string<Args...>;
+#if defined(FMT_LOG_USE_STD_FORMAT)
+        namespace backend = std;
 #else
-    template <typename... Args>
-    using format_string_t = std::string_view;
+        namespace backend = fmt;
 #endif
 
-#else // {fmt}
+        template <typename T>
+        T &prepareArg(T &value)
+        {
+            return value;
+        }
 
-    using string_view_t = fmt::string_view;
+#if !defined(FMT_LOG_USE_STD_FORMAT) && defined(FMT_BUILTIN_TYPES) && !FMT_BUILTIN_TYPES
+        // FmtLib with FMT_BUILTIN_TYPES 0 rejects const pointer objects.
+        template <typename T>
+        T *&prepareArg(T *const &value)
+        {
+            return const_cast<T *&>(value);
+        }
+#endif
+    }
+
+    using string_view_t = detail::backend::string_view;
+    using format_args_t = detail::backend::format_args;
+
+    template <typename... Args>
+    using format_string_t = detail::backend::format_string<Args...>;
+
+#if defined(FMT_LOG_USE_STD_FORMAT)
+    using memory_buf_t = detail::StackBuffer<FMT_LOG_BUFFER_SIZE>;
+#else
     using memory_buf_t = fmt::basic_memory_buffer<char, FMT_LOG_BUFFER_SIZE>;
-    using format_args_t = fmt::format_args;
+#endif
+
+    inline string_view_t to_string_view(const memory_buf_t &buffer)
+    {
+        return string_view_t(buffer.data(), buffer.size());
+    }
+
+    inline void append(memory_buf_t &buffer, string_view_t text)
+    {
+        buffer.append(text.data(), text.data() + text.size());
+    }
 
     template <typename... Args>
-    using format_string_t = fmt::format_string<Args...>;
+    auto make_format_args(Args &...args)
+        -> decltype(detail::backend::make_format_args(detail::prepareArg(args)...))
+    {
+        return detail::backend::make_format_args(detail::prepareArg(args)...);
+    }
 
-#endif // FMT_LOG_USE_STD_FORMAT
-
-    string_view_t to_string_view(const memory_buf_t &buffer);
-    void append(memory_buf_t &buffer, string_view_t text);
-
-    void vformat_to(memory_buf_t &buffer, string_view_t format, format_args_t args);
+    inline void vformat_to(memory_buf_t &buffer, string_view_t format, format_args_t args)
+    {
+        detail::backend::vformat_to(std::back_inserter(buffer), format, args);
+    }
 
     template <typename... Args>
-    void format_to(memory_buf_t &buffer, format_string_t<Args...> format, Args &&...args);
-
-} // namespace fmtlog
+    void format_to(memory_buf_t &buffer, format_string_t<Args...> format, Args &&...args)
+    {
+        fmtlog::vformat_to(buffer, format.get(), fmtlog::make_format_args(args...));
+    }
+}

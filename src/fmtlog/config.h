@@ -130,19 +130,6 @@
 // defaults to FreeRtosMutex when FreeRTOS is detected, otherwise NullMutex.
 // Override via build_flags: -D FMT_LOG_MUTEX=fmtlog::NullMutex
 
-// 1 attaches a library-owned PrintSink on FMT_LOG_SERIAL to defaultLogger() under Arduino.
-#ifndef FMT_LOG_DEFAULT_SINK
-#if defined(ARDUINO)
-#define FMT_LOG_DEFAULT_SINK 1
-#else
-#define FMT_LOG_DEFAULT_SINK 0
-#endif
-#endif
-
-#ifndef FMT_LOG_SERIAL
-#define FMT_LOG_SERIAL Serial
-#endif
-
 /**--------------------------------------------------------------------------------------
  * Validation
  *-------------------------------------------------------------------------------------*/

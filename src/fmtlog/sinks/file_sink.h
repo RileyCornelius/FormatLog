@@ -12,6 +12,7 @@
  *-------------------------------------------------------------------------------------*/
 
 #include <Arduino.h>
+#include <mutex>
 #include <utility>
 #include "../sink.h"
 
@@ -34,21 +35,84 @@ namespace fmtlog
     public:
         // fs and path are borrowed and must outlive the sink. Does not open the file.
         FileSink(FileSystem &fs, const char *path, const Formatter &formatter = defaultFormatter());
+        FileSink(FileSystem &fs, const char *path, const Formatter &&) = delete;
         ~FileSink() override;
 
-        // Opens path for append, creating it if needed. Call after fs.begin().
+        // Opens path for append
         bool open();
         void close();
         bool isOpen() const;
 
     protected:
+        using BaseSink<Mutex>::_mutex;
+
         void writeImpl(string_view_t data) override;
         void flushImpl() override;
 
-    private:
+        void closeFile();
+
         FileSystem &_fs;
         const char *_path;
         FileOf<FileSystem> _file;
     };
+
+    template <typename FileSystem, typename Mutex>
+    FileSink<FileSystem, Mutex>::FileSink(FileSystem &fs, const char *path, const Formatter &formatter)
+        : BaseSink<Mutex>(formatter), _fs(fs), _path(path), _file() {}
+
+    template <typename FileSystem, typename Mutex>
+    FileSink<FileSystem, Mutex>::~FileSink()
+    {
+        close();
+    }
+
+    template <typename FileSystem, typename Mutex>
+    bool FileSink<FileSystem, Mutex>::open()
+    {
+        std::lock_guard<Mutex> lock(_mutex);
+        closeFile();
+        _file = _fs.open(_path, FMT_LOG_FILE_APPEND_MODE);
+        return static_cast<bool>(_file);
+    }
+
+    template <typename FileSystem, typename Mutex>
+    void FileSink<FileSystem, Mutex>::close()
+    {
+        std::lock_guard<Mutex> lock(_mutex);
+        closeFile();
+    }
+
+    template <typename FileSystem, typename Mutex>
+    bool FileSink<FileSystem, Mutex>::isOpen() const
+    {
+        return static_cast<bool>(_file);
+    }
+
+    template <typename FileSystem, typename Mutex>
+    void FileSink<FileSystem, Mutex>::writeImpl(string_view_t data)
+    {
+        if (_file)
+        {
+            _file.write(reinterpret_cast<const uint8_t *>(data.data()), data.size());
+        }
+    }
+
+    template <typename FileSystem, typename Mutex>
+    void FileSink<FileSystem, Mutex>::flushImpl()
+    {
+        if (_file)
+        {
+            _file.flush();
+        }
+    }
+
+    template <typename FileSystem, typename Mutex>
+    void FileSink<FileSystem, Mutex>::closeFile()
+    {
+        if (_file)
+        {
+            _file.close();
+        }
+    }
 
 } // namespace fmtlog
