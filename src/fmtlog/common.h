@@ -2,6 +2,7 @@
 
 #include <iterator>
 #include <stddef.h>
+#include <type_traits>
 #include "config.h"
 
 #if defined(FMT_LOG_USE_STD_FORMAT)
@@ -71,6 +72,13 @@ namespace fmtlog
 
     template <typename... Args>
     using format_string_t = detail::backend::format_string<Args...>;
+
+    // Excludes text types so they resolve to string_view_t; C++20 std::string_view still accepts nullptr_t.
+    template <typename T>
+    using enable_if_not_text_t = typename std::enable_if<
+        !std::is_convertible<const T &, string_view_t>::value ||
+            std::is_same<typename std::remove_cv<T>::type, decltype(nullptr)>::value,
+        int>::type;
 
 #if defined(FMT_LOG_USE_STD_FORMAT)
     using memory_buf_t = detail::StackBuffer<FMT_LOG_BUFFER_SIZE>;

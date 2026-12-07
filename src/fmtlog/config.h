@@ -108,7 +108,7 @@
 
 // Global line ending appended by formatters and println.
 #ifndef FMT_LOG_EOL
-#define FMT_LOG_EOL "\r\n"
+#define FMT_LOG_EOL "\n"
 #endif
 
 // 0 passes an empty SourceLocation from call macros to save flash strings.

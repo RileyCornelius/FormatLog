@@ -80,13 +80,13 @@ namespace fmtlog
             log_(SourceLocation(), level, format, std::forward<Args>(args)...);
         }
 
-        template <typename T>
+        template <typename T, enable_if_not_text_t<T> = 0>
         void log(Level level, const T &value)
         {
             log(SourceLocation(), level, value);
         }
 
-        template <typename T>
+        template <typename T, enable_if_not_text_t<T> = 0>
         void log(const SourceLocation &source, Level level, const T &value)
         {
             log_(source, level, "{}", value);
@@ -185,11 +185,13 @@ namespace fmtlog
             writeFormat_(false, format.get(), fmtlog::make_format_args(args...));
         }
 
-        template <typename T>
+        template <typename T, enable_if_not_text_t<T> = 0>
         void print(const T &value)
         {
             print("{}", value);
         }
+
+        void print(string_view_t text) { write_(text); }
 
         void println() { write_(string_view_t(FMT_LOG_EOL)); }
 
@@ -199,10 +201,18 @@ namespace fmtlog
             writeFormat_(true, format.get(), fmtlog::make_format_args(args...));
         }
 
-        template <typename T>
+        template <typename T, enable_if_not_text_t<T> = 0>
         void println(const T &value)
         {
             println("{}", value);
+        }
+
+        void println(string_view_t text)
+        {
+            memory_buf_t line;
+            fmtlog::append(line, text);
+            fmtlog::append(line, FMT_LOG_EOL);
+            write_(fmtlog::to_string_view(line));
         }
 
     protected:
