@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- `FileSink` compiles on Raspberry Pi Pico with LittleFS: `FMT_LOG_FILE_APPEND_MODE` defaults to `"a"` on `ARDUINO_ARCH_RP2040`
 - Write `ASSERT` failures to file storage if the file log level allows `ERROR`. Flush the file sink before the panic handler runs.
 - Write `CHECK_OR_RETURN` and `CHECK_OR_RETURN_VALUE` failures to file storage if the file log level allows `WARN`
 - `APPEND_COLOR` and `APPEND_RESET_COLOR` no longer include a trailing semicolon
