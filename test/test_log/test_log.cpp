@@ -992,17 +992,18 @@ void test_freeFunctionsReachDefaultLogger()
                 macroSink.text);
 }
 
-void test_freeLogReachesDefaultLogger()
+void test_defaultLoggerLogOverloads()
 {
     macroSink.setFormatter(sourceFormatter());
+    fmtlog::Logger &logger = fmtlog::defaultLogger();
     const fmtlog::SourceLocation source("dir/main.cpp", 7, "run");
 
-    fmtlog::log(Level::Info, "a");
-    fmtlog::log(Level::Info, "b={}", 1);
-    fmtlog::log(Level::Info, 2);
-    fmtlog::log(source, Level::Info, "c");
-    fmtlog::log(source, Level::Info, "d={}", 3);
-    fmtlog::log(source, Level::Info, 4);
+    logger.log(Level::Info, "a");
+    logger.log(Level::Info, "b={}", 1);
+    logger.log(Level::Info, 2);
+    logger.log(source, Level::Info, "c");
+    logger.log(source, Level::Info, "d={}", 3);
+    logger.log(source, Level::Info, 4);
 
     ASSERT_TEXT("[INFO] a" FMT_LOG_EOL "[INFO] b=1" FMT_LOG_EOL "[INFO] 2" FMT_LOG_EOL
                 "[INFO][main:7 run()] c" FMT_LOG_EOL "[INFO][main:7 run()] d=3" FMT_LOG_EOL "[INFO][main:7 run()] 4" FMT_LOG_EOL,
@@ -1065,8 +1066,7 @@ void test_macroRecordsSourceLocation()
 {
     macroSink.setFormatter(sourceFormatter());
 
-    // Same line so __LINE__ matches the macro call.
-    const int line = __LINE__;
+    const int line = __LINE__ + 1;
     LOG_INFO("here");
 
     ASSERT_TEXT("[INFO][test_log:" + std::to_string(line) + " test_macroRecordsSourceLocation()] here" FMT_LOG_EOL, macroSink.text);
@@ -1218,7 +1218,7 @@ void tests()
     RUN_TEST(test_longPrintlnIsNotTruncated);
 
     RUN_TEST(test_freeFunctionsReachDefaultLogger);
-    RUN_TEST(test_freeLogReachesDefaultLogger);
+    RUN_TEST(test_defaultLoggerLogOverloads);
     RUN_TEST(test_fmtLogMacrosReachDefaultLogger);
     RUN_TEST(test_shortLogMacrosReachDefaultLogger);
     RUN_TEST(test_printMacrosReachDefaultLogger);
