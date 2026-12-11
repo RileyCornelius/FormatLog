@@ -14,7 +14,7 @@
 #include <Arduino.h>
 #include <mutex>
 #include <utility>
-#include "../sink.h"
+#include "mutex_sink.h"
 
 #ifndef FMT_LOG_FILE_APPEND_MODE
 #if defined(ESP_PLATFORM)

@@ -6,7 +6,7 @@
 #include "common.h"
 #include "level.h"
 #include "log_message.h"
-#include "sink.h"
+#include "sinks/sink.h"
 
 namespace fmtlog
 {

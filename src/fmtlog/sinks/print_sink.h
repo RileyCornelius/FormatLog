@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <mutex>
-#include "../sink.h"
+#include "mutex_sink.h"
 
 namespace fmtlog
 {

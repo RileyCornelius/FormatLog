@@ -4,7 +4,7 @@
 
 #include <mutex>
 #include "driver/uart.h"
-#include "../sink.h"
+#include "mutex_sink.h"
 
 // Upper bound in milliseconds that flush() waits for the UART TX FIFO to drain.
 #ifndef FMT_LOG_UART_FLUSH_TIMEOUT_MS
