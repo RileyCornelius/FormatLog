@@ -10,8 +10,18 @@ namespace fmtlog
     {
     public:
         RotatingFileSink(FileSystem &fs, const char *path, size_t maxSize, size_t maxFiles,
-                         const Formatter &formatter = defaultFormatter())
-            : FileSink<FileSystem, Mutex>(fs, path, formatter), _maxSize(maxSize), _maxFiles(maxFiles) {}
+                         bool rotateOnInit = false, const Formatter &formatter = defaultFormatter())
+            : FileSink<FileSystem, Mutex>(fs, path, formatter),
+              _maxSize(maxSize),
+              _maxFiles(maxFiles),
+              _rotateOnInit(rotateOnInit) {}
+
+        RotatingFileSink(FileSystem &fs, const char *path, size_t maxSize, size_t maxFiles,
+                         const Formatter &formatter)
+            : RotatingFileSink(fs, path, maxSize, maxFiles, false, formatter) {}
+
+        RotatingFileSink(FileSystem &, const char *, size_t, size_t, bool, const Formatter &&) = delete;
+        RotatingFileSink(FileSystem &, const char *, size_t, size_t, const Formatter &&) = delete;
 
         void write(string_view_t data) override
         {
@@ -46,7 +56,19 @@ namespace fmtlog
             if (!FileSink<FileSystem, Mutex>::openFile())
                 return false;
 
-            _currentSize = this->_file.size();
+            _currentSize = static_cast<size_t>(this->_file.size());
+            if (!_initialized)
+            {
+                if (_rotateOnInit && _currentSize > 0)
+                {
+                    this->_file.close();
+                    if (!archiveFile() || !FileSink<FileSystem, Mutex>::openFile())
+                        return false;
+
+                    _currentSize = static_cast<size_t>(this->_file.size());
+                }
+                _initialized = true;
+            }
             return true;
         }
 
@@ -69,16 +91,6 @@ namespace fmtlog
             return archiveFile() && openFile();
         }
 
-        bool isBackupFile(const char *path)
-        {
-            auto file = this->_fs.open(path, "r");
-            if (!file)
-                return false;
-            const bool regular = !this->isDirectory(file, 0);
-            file.close();
-            return regular;
-        }
-
         bool archiveFile()
         {
             if (_maxFiles == 0)
@@ -89,8 +101,6 @@ namespace fmtlog
             std::string target = backupPath(index);
             while (this->_fs.exists(target.c_str()))
             {
-                if (!isBackupFile(target.c_str()))
-                    return false;
                 if (index == _maxFiles)
                 {
                     if (!this->_fs.remove(target.c_str()))
@@ -116,6 +126,8 @@ namespace fmtlog
         size_t _maxSize;
         size_t _maxFiles;
         size_t _currentSize = 0;
+        bool _rotateOnInit = false;
+        bool _initialized = false;
     };
 
 } // namespace fmtlog

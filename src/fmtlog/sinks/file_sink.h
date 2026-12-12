@@ -11,8 +11,18 @@
 
 namespace fmtlog
 {
+    template <typename FileSystem, typename Enable = void>
+    struct FileTraits
+    {
+        static auto openAppend(FileSystem &fs, const char *path)
+            -> decltype(fs.open(path, FMT_LOG_FILE_APPEND_MODE))
+        {
+            return fs.open(path, FMT_LOG_FILE_APPEND_MODE);
+        }
+    };
+
     template <typename FileSystem>
-    using FileOf = decltype(std::declval<FileSystem &>().open(static_cast<const char *>(nullptr), FMT_LOG_FILE_APPEND_MODE));
+    using FileOf = decltype(FileTraits<FileSystem>::openAppend(std::declval<FileSystem &>(), static_cast<const char *>(nullptr)));
 
     template <typename FileSystem, typename Mutex = DefaultMutex>
     class FileSink : public MutexSink<Mutex>
@@ -77,7 +87,7 @@ namespace fmtlog
 
         virtual bool openFile()
         {
-            _file = _fs.open(_path, FMT_LOG_FILE_APPEND_MODE);
+            _file = FileTraits<FileSystem>::openAppend(_fs, _path);
             if (_file && isDirectory(_file, 0))
                 _file.close();
             return static_cast<bool>(_file);

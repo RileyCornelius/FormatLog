@@ -79,10 +79,11 @@ fmtlog::RotatingFileSink<fs::FS> logFile(LittleFS, "/log.txt", 16384, 3);
 
 `RotatingFileSink<FileSystem, Mutex>` derives from `FileSink<FileSystem, Mutex>`. Both borrow the filesystem and path. Keep the path valid and unchanged for the lifetime of the sink. Use one sink per file. Both sinks ignore writes while closed. Calling `open()` twice keeps the same handle. Call `close()` before unmounting the filesystem.
 
-The rotating sink reads the file size on open and counts bytes accepted by each write. It holds the same mutex across the size check, rotation and write. The filesystem must support opening existing backups for reading with `"r"`, `exists()`, `remove()` and `rename()`. The file must support `size()`. If the file type provides `isDirectory()`, the sink rejects directories at the log and backup paths.
+The rotating sink reads the file size on open and counts bytes accepted by each write. It holds the same mutex across the size check, rotation and write. Both file sinks open files through `FileTraits<FileSystem>::openAppend()`, defaulting to string mode `"a"` (such as ESP32/RP2040 `fs::FS`). Include `<fmtlog/sinks/sdfat_traits.h>` for `SdFat`, `SdFat32`, `SdExFat`, and `SdFs`, or specialize `FileTraits` for a custom filesystem. The filesystem must support `exists()`, `remove()` and `rename()`. The file must support `size()`. If the file type provides `isDirectory()`, `FileSink::open()` rejects directories at the log path.
 
 - `maxSize` is the byte limit. The sink rotates before a write would exceed the limit. A single oversized write goes into an empty file. Set the limit to zero for manual rotation only.
 - `maxFiles` counts backups. The example keeps `/log.txt` and up to three backups. The newest is `/log.1.txt`. The sink reuses the first free slot after an interrupted rotation. It removes the oldest backup only when all slots are full. With zero backups, rotation deletes and recreates the active file.
+- `rotateOnInit` (default `false`) archives an existing non-empty log file on the first successful `open()` and opens a fresh active file. Missing or empty files are not archived, and subsequent `close()`/`open()` calls append normally.
 - `rotate()` returns `false` if the file is closed or rotation fails. A failed remove, rename or reopen leaves the sink closed. Earlier renames can remain in effect. Automatic rotation drops the triggering write on failure. Check `isOpen()` and call `open()` to resume.
 
 ## Deferred
