@@ -68,6 +68,23 @@ Platform checks make the following types available. They never change the defaul
 
 Share one sink between tasks that use the same port. Use RTOS mutexes only in task context. Construct CMSIS sinks after `osKernelInitialize()`. FreeRTOS requires `configUSE_MUTEXES=1` and uses static allocation when available. If a kernel call reports a mutex failure, the adapter calls `std::abort()`. This prevents a write after a failed lock.
 
+## File sinks
+
+Include the filesystem header first. Use `<fmtlog/sinks/file_sink.h>` for a single file or `<fmtlog/sinks/rotating_file_sink.h>` for automatic rotation.
+
+```cpp
+// Mount LittleFS before calling open().
+fmtlog::RotatingFileSink<fs::FS> logFile(LittleFS, "/log.txt", 16384, 3);
+```
+
+`RotatingFileSink<FileSystem, Mutex>` derives from `FileSink<FileSystem, Mutex>`. Both borrow the filesystem and path. Keep the path valid and unchanged for the lifetime of the sink. Use one sink per file. Both sinks ignore writes while closed. Calling `open()` twice keeps the same handle. Call `close()` before unmounting the filesystem.
+
+The rotating sink reads the file size on open and counts bytes accepted by each write. It holds the same mutex across the size check, rotation and write. The filesystem must support opening existing backups for reading with `"r"`, `exists()`, `remove()` and `rename()`. The file must support `size()`. If the file type provides `isDirectory()`, the sink rejects directories at the log and backup paths.
+
+- `maxSize` is the byte limit. The sink rotates before a write would exceed the limit. A single oversized write goes into an empty file. Set the limit to zero for manual rotation only.
+- `maxFiles` counts backups. The example keeps `/log.txt` and up to three backups. The newest is `/log.1.txt`. The sink reuses the first free slot after an interrupted rotation. It removes the oldest backup only when all slots are full. With zero backups, rotation deletes and recreates the active file.
+- `rotate()` returns `false` if the file is closed or rotation fails. A failed remove, rename or reopen leaves the sink closed. Earlier renames can remain in effect. Automatic rotation drops the triggering write on failure. Check `isOpen()` and call `open()` to resume.
+
 ## Deferred
 
 Ask before implementing any item below.
@@ -77,5 +94,5 @@ Ask before implementing any item below.
 - **Runtime reconfiguration**: thread-safe `addSink()`, `removeSink()`, `setFormatter()`, `setOptions()`.
 - **More formatters**: `%`-pattern `PatternFormatter` and custom user formatters (the `Formatter` seam already fits them).
 - **FL-12. Keep recent logs in RAM.** Planned feature. Add a fixed-capacity `RingBufferSink` that copies the most recent lines. Let the application dump them in order to another sink after an error and clear the history. Specify how to handle long lines and wraparound. Release the buffer lock before calling the destination sink.
-- **v1 utilities**: `FMT_LOG_ASSERT`, `FMT_LOG_CHECK`, panic handler, benchmark macros, stopwatch, rotating file sink.
+- **v1 utilities**: `FMT_LOG_ASSERT`, `FMT_LOG_CHECK`, panic handler, benchmark macros, stopwatch.
 - **Upstream `{fmt}`**: replace the `rileyc/FmtLib` fork once Arduino build-macro constraints are resolved.

@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- `fmtlog::RotatingFileSink` rotates logs at a byte limit or when you call `rotate()`. Include `<fmtlog/sinks/rotating_file_sink.h>` after the filesystem header.
+
 ### Changed
 
+- Calling `FileSink::open()` on an open file now returns `true` and keeps the current handle. Call `close()` first to reopen the file.
 - All sinks now default to `fmtlog::NullMutex`, including on FreeRTOS. Set `FMT_LOG_DEFAULT_MUTEX` to `fmtlog::FreeRtosMutex` before including `FormatLog.h` to enable FreeRTOS locking.
 - Use `fmtlog::PrintSinkT<Mutex>` or `fmtlog::IdfUartSinkT<Mutex>` to select a mutex for one sink.
 - Rename `FMT_LOG_MUTEX` to `FMT_LOG_DEFAULT_MUTEX` and add Zephyr and CMSIS-RTOS2 mutexes. Platform checks only control which adapters are available.

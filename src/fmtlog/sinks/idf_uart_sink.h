@@ -13,7 +13,6 @@
 
 namespace fmtlog
 {
-    // Install the ESP-IDF UART driver on the port before logging.
     template <typename Mutex>
     class IdfUartSinkT : public MutexSink<Mutex>
     {

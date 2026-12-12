@@ -51,6 +51,8 @@ jobs:
           - platform: STMicroelectronics:stm32
             board: Nucleo_64:pnum=NUCLEO_F401RE
             index: https://raw.githubusercontent.com/stm32duino/BoardManagerFiles/main/package_stmicroelectronics_index.json
+            compile_flags: |
+              - --build-property=compiler.cpp.extra_flags=-DENABLE_HWSERIAL1
           - platform: teensy:avr
             board: teensy41
             index: https://www.pjrc.com/teensy/package_teensy_index.json
@@ -60,6 +62,12 @@ jobs:
         uses: arduino/compile-sketches@v1
         with:
           fqbn: ${{ matrix.platform }}:${{ matrix.board }}
+          cli-compile-flags: ${{ matrix.compile_flags }}
+          sketch-paths: |
+            - examples/basic
+            - examples/preamble
+            - examples/multi_sink
+            ${{ (matrix.platform == 'esp32:esp32' || matrix.platform == 'rp2040:rp2040') && '- examples/rotating_file' || '' }}
           platforms: |
             - name: ${{ matrix.platform }}
               source-url: ${{ matrix.index }}

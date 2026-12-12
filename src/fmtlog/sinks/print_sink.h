@@ -6,7 +6,6 @@
 
 namespace fmtlog
 {
-    // The caller initializes the Arduino Print object and keeps it alive for the sink.
     template <typename Mutex>
     class PrintSinkT : public MutexSink<Mutex>
     {

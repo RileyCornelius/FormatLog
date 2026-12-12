@@ -1196,6 +1196,8 @@ void tearDown(void)
     FMT_LOG_SET_FLUSH_LEVEL(Level::Off);
 }
 
+void runFileSinkTests();
+
 void tests()
 {
     RUN_TEST(test_levelNameLetter);
@@ -1257,6 +1259,7 @@ void tests()
     RUN_TEST(test_setFormatterChangesSinkOutput);
 
     RUN_TEST(test_printSinkUsesSelectedMutex);
+    runFileSinkTests();
     RUN_TEST(test_serialSinkIsSharedPerPort);
     RUN_TEST(test_addSinkRejectsDuplicate);
     RUN_TEST(test_addSinkRejectsWhenFull);
