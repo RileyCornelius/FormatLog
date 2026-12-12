@@ -511,6 +511,20 @@ void test_formatterTimeHHMMSS()
     ASSERT_TEXT("[100:00:00] hi" FMT_LOG_EOL, render(options, over100h));
 }
 
+void test_formatterTimeHHMMSSMS()
+{
+    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::HHMMSSMS, LevelText::None, SourceFormat::None, false);
+    const fmtlog::LogMessage zero = {Level::Error, 0, fmtlog::SourceLocation(), "hi"};
+    const fmtlog::LogMessage padded = {Level::Error, 3661005, fmtlog::SourceLocation(), "hi"};
+    const fmtlog::LogMessage hms = {Level::Error, 3661999, fmtlog::SourceLocation(), "hi"};
+    const fmtlog::LogMessage over100h = {Level::Error, 360000000, fmtlog::SourceLocation(), "hi"};
+
+    ASSERT_TEXT("[00:00:00.000] hi" FMT_LOG_EOL, render(options, zero));
+    ASSERT_TEXT("[01:01:01.005] hi" FMT_LOG_EOL, render(options, padded));
+    ASSERT_TEXT("[01:01:01.999] hi" FMT_LOG_EOL, render(options, hms));
+    ASSERT_TEXT("[100:00:00.000] hi" FMT_LOG_EOL, render(options, over100h));
+}
+
 void test_formatterLevelLetter()
 {
     const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::Letter, SourceFormat::None, false);
@@ -1233,6 +1247,7 @@ void tests()
     RUN_TEST(test_formatterEmptyPreambleHasNoSpace);
     RUN_TEST(test_formatterTimeMillis);
     RUN_TEST(test_formatterTimeHHMMSS);
+    RUN_TEST(test_formatterTimeHHMMSSMS);
     RUN_TEST(test_formatterLevelLetter);
     RUN_TEST(test_formatterLevelShort);
     RUN_TEST(test_formatterLevelFull);

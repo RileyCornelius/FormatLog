@@ -20,6 +20,7 @@ namespace fmtlog
         None = FMT_LOG_TIME_NONE,
         Millis = FMT_LOG_TIME_MILLIS,
         HHMMSS = FMT_LOG_TIME_HHMMSS,
+        HHMMSSMS = FMT_LOG_TIME_HHMMSSMS,
     };
 
     enum class SourceFormat : uint8_t
@@ -113,13 +114,20 @@ namespace fmtlog
             {
                 fmtlog::format_to(dest, "[{:7}]", message.time);
             }
-            else if (_options.time == TimeFormat::HHMMSS)
+            else if (_options.time == TimeFormat::HHMMSS || _options.time == TimeFormat::HHMMSSMS)
             {
                 const Timestamp totalSeconds = message.time / 1000;
                 const Timestamp hours = totalSeconds / 3600;
                 const Timestamp minutes = (totalSeconds / 60) % 60;
                 const Timestamp seconds = totalSeconds % 60;
-                fmtlog::format_to(dest, "[{:02}:{:02}:{:02}]", hours, minutes, seconds);
+                if (_options.time == TimeFormat::HHMMSSMS)
+                {
+                    fmtlog::format_to(dest, "[{:02}:{:02}:{:02}.{:03}]", hours, minutes, seconds, message.time % 1000);
+                }
+                else
+                {
+                    fmtlog::format_to(dest, "[{:02}:{:02}:{:02}]", hours, minutes, seconds);
+                }
             }
 
             const string_view_t name = levelName(message.level, _options.level);
