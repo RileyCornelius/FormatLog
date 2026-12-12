@@ -45,12 +45,5 @@ namespace fmtlog
     }
 
     using PrintSink = detail::PrintSink<DefaultMutex>;
-    using PrintSinkSt = detail::PrintSink<NullMutex>;
-#if FMT_LOG_HAS_FREERTOS
-    using PrintSinkMt = detail::PrintSink<FreeRtosMutex>;
-#endif
-
-    template <typename Mutex>
-    using PrintSinkWith = detail::PrintSink<Mutex>;
 
 } // namespace fmtlog

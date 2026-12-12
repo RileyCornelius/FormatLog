@@ -7,14 +7,11 @@
 /**--------------------------------------------------------------------------------------
  * Compile-time configuration
  *
- * Every macro below is a default. Runtime state lives in PreambleOptions, Sink, and
- * Logger; these macros seed initial values.
- *
  * Set these consistently across every translation unit, either via build_flags or in a
  * shared project header (e.g. log.h) included before FormatLog.h everywhere.
  *-------------------------------------------------------------------------------------*/
 
-#define FMT_LOG_VERSION_MAJOR 2
+#define FMT_LOG_VERSION_MAJOR 1
 #define FMT_LOG_VERSION_MINOR 0
 #define FMT_LOG_VERSION_PATCH 0
 

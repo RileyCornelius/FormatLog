@@ -52,13 +52,6 @@ namespace fmtlog
     }
 
     using IdfUartSink = detail::IdfUartSink<DefaultMutex>;
-    using IdfUartSinkSt = detail::IdfUartSink<NullMutex>;
-#if FMT_LOG_HAS_FREERTOS
-    using IdfUartSinkMt = detail::IdfUartSink<FreeRtosMutex>;
-#endif
-
-    template <typename Mutex>
-    using IdfUartSinkWith = detail::IdfUartSink<Mutex>;
 
 } // namespace fmtlog
 

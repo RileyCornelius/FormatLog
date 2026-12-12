@@ -680,6 +680,37 @@ namespace
     };
 
     CapturePort portA, portB;
+
+    struct CountingMutex
+    {
+        static int locks;
+        static int unlocks;
+
+        void lock() { ++locks; }
+        void unlock() noexcept { ++unlocks; }
+    };
+
+    int CountingMutex::locks = 0;
+    int CountingMutex::unlocks = 0;
+}
+
+void test_printSinkUsesSelectedMutex()
+{
+    CapturePort port;
+    fmtlog::detail::PrintSink<CountingMutex> sink(port);
+    fmtlog::PrintSink defaultSink(port);
+    CountingMutex::locks = CountingMutex::unlocks = 0;
+
+    sink.write("a");
+    TEST_ASSERT_EQUAL_INT(1, CountingMutex::locks);
+    TEST_ASSERT_EQUAL_INT(1, CountingMutex::unlocks);
+    sink.flush();
+    defaultSink.write("b");
+    defaultSink.flush();
+
+    TEST_ASSERT_EQUAL_INT(2, CountingMutex::locks);
+    TEST_ASSERT_EQUAL_INT(2, CountingMutex::unlocks);
+    ASSERT_TEXT("ab", port.text);
 }
 
 void test_serialSinkIsSharedPerPort()
@@ -1225,6 +1256,7 @@ void tests()
     RUN_TEST(test_sinkUsesDefaultFormatter);
     RUN_TEST(test_setFormatterChangesSinkOutput);
 
+    RUN_TEST(test_printSinkUsesSelectedMutex);
     RUN_TEST(test_serialSinkIsSharedPerPort);
     RUN_TEST(test_addSinkRejectsDuplicate);
     RUN_TEST(test_addSinkRejectsWhenFull);
