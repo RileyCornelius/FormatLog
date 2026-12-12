@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include <fmtlog/sinks/rotating_file_sink.h>
+#include <fmtlog/sinks/rotating_buffer_file_sink.h>
 #include <map>
 #include <stdint.h>
 #include <string>
@@ -389,6 +389,86 @@ namespace
         TEST_ASSERT_EQUAL_PTR(&custom, &withoutFlag.formatter());
         TEST_ASSERT_EQUAL_PTR(&custom, &withFlag.formatter());
     }
+
+    void test_bufferedSinkBatchesAndFlushesOnFullFlushCloseAndDestroy()
+    {
+        MemoryFS fs;
+        {
+            fmtlog::RotatingBufferFileSink<MemoryFS, 6, CountingMutex> sink(fs, "/log.txt", 100, 2);
+            sink.write("ignored");
+            TEST_ASSERT_FALSE(fs.exists("/log.txt"));
+
+            TEST_ASSERT_TRUE(sink.open());
+            sink.write("ab");
+            sink.write("cd");
+            TEST_ASSERT_EQUAL_STRING("", fs.files["/log.txt"].c_str());
+
+            sink.write("ef");
+            TEST_ASSERT_EQUAL_STRING("abcdef", fs.files["/log.txt"].c_str());
+
+            sink.write("gh");
+            TEST_ASSERT_EQUAL_STRING("abcdef", fs.files["/log.txt"].c_str());
+
+            sink.write("ijklm");
+            TEST_ASSERT_EQUAL_STRING("abcdefgh", fs.files["/log.txt"].c_str());
+
+            sink.flush();
+            TEST_ASSERT_EQUAL_STRING("abcdefghijklm", fs.files["/log.txt"].c_str());
+
+            sink.write("no");
+            TEST_ASSERT_EQUAL_STRING("abcdefghijklm", fs.files["/log.txt"].c_str());
+        }
+        TEST_ASSERT_EQUAL_STRING("abcdefghijklmno", fs.files["/log.txt"].c_str());
+    }
+
+    void test_bufferedSinkRotatesUsingBufferedSizeAndFlushesOnRotateAndClose()
+    {
+        MemoryFS fs;
+        fmtlog::RotatingBufferFileSink<MemoryFS, 8, CountingMutex> sink(fs, "/log.txt", 6, 2);
+        fmtlog::RotatingFileSink<MemoryFS, CountingMutex> &rotBase = sink;
+        fmtlog::FileSink<MemoryFS, CountingMutex> &fileBase = sink;
+
+        TEST_ASSERT_TRUE(fileBase.open());
+        fileBase.write("1234");
+        TEST_ASSERT_EQUAL_STRING("", fs.files["/log.txt"].c_str());
+
+        CountingMutex::locks = CountingMutex::unlocks = 0;
+        fileBase.write("567");
+        TEST_ASSERT_EQUAL_INT(1, CountingMutex::locks);
+        TEST_ASSERT_EQUAL_INT(1, CountingMutex::unlocks);
+        TEST_ASSERT_EQUAL_STRING("1234", fs.files["/log.1.txt"].c_str());
+        TEST_ASSERT_EQUAL_STRING("", fs.files["/log.txt"].c_str());
+
+        CountingMutex::locks = CountingMutex::unlocks = 0;
+        TEST_ASSERT_TRUE(rotBase.rotate());
+        TEST_ASSERT_EQUAL_INT(1, CountingMutex::locks);
+        TEST_ASSERT_EQUAL_INT(1, CountingMutex::unlocks);
+        TEST_ASSERT_EQUAL_STRING("567", fs.files["/log.1.txt"].c_str());
+        TEST_ASSERT_EQUAL_STRING("1234", fs.files["/log.2.txt"].c_str());
+
+        fileBase.write("end");
+        fileBase.close();
+        TEST_ASSERT_EQUAL_STRING("end", fs.files["/log.txt"].c_str());
+    }
+
+    void test_bufferedSinkOversizedWritePreservesOrderAndRotates()
+    {
+        MemoryFS fs;
+        fs.files["/log.txt"] = "old";
+        fmtlog::RotatingBufferFileSink<MemoryFS, 4> sink(fs, "/log.txt", 10, 2, true);
+        TEST_ASSERT_TRUE(sink.open());
+        TEST_ASSERT_EQUAL_STRING("old", fs.files["/log.1.txt"].c_str());
+
+        sink.write("ab");
+        TEST_ASSERT_EQUAL_STRING("", fs.files["/log.txt"].c_str());
+
+        sink.write("12345");
+        TEST_ASSERT_EQUAL_STRING("ab12345", fs.files["/log.txt"].c_str());
+
+        sink.write("67890");
+        TEST_ASSERT_EQUAL_STRING("ab12345", fs.files["/log.1.txt"].c_str());
+        TEST_ASSERT_EQUAL_STRING("67890", fs.files["/log.txt"].c_str());
+    }
 }
 
 void runFileSinkTests()
@@ -407,4 +487,7 @@ void runFileSinkTests()
     RUN_TEST(test_rotateOnInitArchivesExistingNonEmptyFileOnce);
     RUN_TEST(test_rotateOnInitSkipsMissingOrEmptyFileAndRetriesAfterFailure);
     RUN_TEST(test_rotatingSinkAcceptsFormatterWithOrWithoutRotateOnInit);
+    RUN_TEST(test_bufferedSinkBatchesAndFlushesOnFullFlushCloseAndDestroy);
+    RUN_TEST(test_bufferedSinkRotatesUsingBufferedSizeAndFlushesOnRotateAndClose);
+    RUN_TEST(test_bufferedSinkOversizedWritePreservesOrderAndRotates);
 }

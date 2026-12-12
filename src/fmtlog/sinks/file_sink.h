@@ -45,7 +45,7 @@ namespace fmtlog
             return _path && *_path && openFile();
         }
 
-        void close()
+        virtual void close()
         {
             std::lock_guard<Mutex> lock(this->_mutex);
             if (_file)

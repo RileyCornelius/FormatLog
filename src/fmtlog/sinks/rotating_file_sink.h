@@ -32,16 +32,25 @@ namespace fmtlog
             if (shouldRotate(data.size()) && !startNewFile())
                 return;
 
-            _currentSize += this->_file.write(reinterpret_cast<const uint8_t *>(data.data()), data.size());
+            writeToFile(data.data(), data.size());
         }
 
-        bool rotate()
+        virtual bool rotate()
         {
             std::lock_guard<Mutex> lock(this->_mutex);
             return this->_file && startNewFile();
         }
 
     protected:
+        size_t maxSize() const { return _maxSize; }
+        size_t currentSize() const { return _currentSize; }
+
+        size_t writeToFile(const char *data, size_t size)
+        {
+            const size_t written = this->_file.write(reinterpret_cast<const uint8_t *>(data), size);
+            _currentSize += written;
+            return written;
+        }
         bool shouldRotate(size_t bytes) const
         {
             // Keep an oversized record intact in an empty file.

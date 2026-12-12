@@ -70,14 +70,14 @@ Share one sink between tasks that use the same port. Use RTOS mutexes only in ta
 
 ## File sinks
 
-Include the filesystem header first. Use `<fmtlog/sinks/file_sink.h>` for a single file or `<fmtlog/sinks/rotating_file_sink.h>` for automatic rotation.
+Include the filesystem header first. Use `<fmtlog/sinks/file_sink.h>` for a single file, `<fmtlog/sinks/rotating_file_sink.h>` for automatic rotation, or `<fmtlog/sinks/rotating_buffer_file_sink.h>` for RAM-buffered rotation (`BufferSize` defaults to `FMT_LOG_FILE_BUFFER_SIZE`, 4096 bytes).
 
 ```cpp
 // Mount LittleFS before calling open().
 fmtlog::RotatingFileSink<fs::FS> logFile(LittleFS, "/log.txt", 16384, 3);
 ```
 
-`RotatingFileSink<FileSystem, Mutex>` derives from `FileSink<FileSystem, Mutex>`. Both borrow the filesystem and path. Keep the path valid and unchanged for the lifetime of the sink. Use one sink per file. Both sinks ignore writes while closed. Calling `open()` twice keeps the same handle. Call `close()` before unmounting the filesystem.
+`RotatingFileSink<FileSystem, Mutex>` derives from `FileSink<FileSystem, Mutex>`, and `RotatingBufferFileSink<FileSystem, BufferSize, Mutex>` derives from `RotatingFileSink<FileSystem, Mutex>`. All file sinks borrow the filesystem and path. Keep the path valid and unchanged for the lifetime of the sink. Use one sink per file. Writes are ignored while closed. Calling `open()` twice keeps the same handle. Call `close()` before unmounting the filesystem; `RotatingBufferFileSink` drains its RAM buffer on `flush()`, `close()`, destruction, rotation, and when the buffer fills.
 
 The rotating sink reads the file size on open and counts bytes accepted by each write. It holds the same mutex across the size check, rotation and write. Both file sinks open files through `FileTraits<FileSystem>::openAppend()`, defaulting to string mode `"a"` (such as ESP32/RP2040 `fs::FS`). Include `<fmtlog/sinks/sdfat_traits.h>` for `SdFat`, `SdFat32`, `SdExFat`, and `SdFs`, or specialize `FileTraits` for a custom filesystem. The filesystem must support `exists()`, `remove()` and `rename()`. The file must support `size()`. If the file type provides `isDirectory()`, `FileSink::open()` rejects directories at the log path.
 
