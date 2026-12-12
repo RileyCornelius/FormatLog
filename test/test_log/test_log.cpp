@@ -666,6 +666,38 @@ void test_setFormatterChangesSinkOutput()
     ASSERT_TEXT("before" FMT_LOG_EOL "[INFO] after" FMT_LOG_EOL, sink.text);
 }
 
+namespace
+{
+    struct CapturePort : Print
+    {
+        std::string text;
+
+        size_t write(uint8_t byte) override
+        {
+            text.push_back(static_cast<char>(byte));
+            return 1;
+        }
+    };
+
+    CapturePort portA, portB;
+}
+
+void test_serialSinkIsSharedPerPort()
+{
+    portA.text.clear();
+    portB.text.clear();
+    TEST_ASSERT_TRUE(FMT_LOG_ADD_SERIAL_SINK(portA));
+    TEST_ASSERT_TRUE(LOG_ADD_SERIAL_SINK(portB));
+    TEST_ASSERT_FALSE(LOG_ADD_SERIAL_SINK(portA));
+    FMT_LOG_PRINT("a");
+    TEST_ASSERT_TRUE(FMT_LOG_REMOVE_SERIAL_SINK(portA));
+    FMT_LOG_PRINT("b");
+    TEST_ASSERT_TRUE(LOG_REMOVE_SERIAL_SINK(portB));
+
+    ASSERT_TEXT("a", portA.text);
+    ASSERT_TEXT("ab", portB.text);
+}
+
 void test_addSinkRejectsDuplicate()
 {
     fmtlog::Logger logger;
@@ -1127,6 +1159,8 @@ void setUp(void)
 void tearDown(void)
 {
     FMT_LOG_REMOVE_SINK(macroSink);
+    FMT_LOG_REMOVE_SERIAL_SINK(portA);
+    FMT_LOG_REMOVE_SERIAL_SINK(portB);
     FMT_LOG_SET_LEVEL(Level::Trace);
     FMT_LOG_SET_FLUSH_LEVEL(Level::Off);
 }
@@ -1191,6 +1225,7 @@ void tests()
     RUN_TEST(test_sinkUsesDefaultFormatter);
     RUN_TEST(test_setFormatterChangesSinkOutput);
 
+    RUN_TEST(test_serialSinkIsSharedPerPort);
     RUN_TEST(test_addSinkRejectsDuplicate);
     RUN_TEST(test_addSinkRejectsWhenFull);
     RUN_TEST(test_removeSinkDetaches);

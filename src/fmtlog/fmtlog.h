@@ -130,6 +130,15 @@ namespace fmtlog
         defaultLogger().println();
     }
 
+#if defined(ARDUINO)
+    template <typename T, T &serial>
+    inline PrintSink &serialSink()
+    {
+        static PrintSink sink(serial);
+        return sink;
+    }
+#endif
+
 } // namespace fmtlog
 
 /**--------------------------------------------------------------------------------------
@@ -205,12 +214,8 @@ namespace fmtlog
 #define FMT_LOG_FLUSH() FMT_LOG_LOGGER.flush()
 
 #if defined(ARDUINO)
-#define FMT_LOG_ADD_SERIAL_SINK(serial)                     \
-    do                                                      \
-    {                                                       \
-        static fmtlog::PrintSink fmtLogSerialSink_(serial); \
-        FMT_LOG_ADD_SINK(fmtLogSerialSink_);                \
-    } while (0)
+#define FMT_LOG_ADD_SERIAL_SINK(serial) FMT_LOG_ADD_SINK((fmtlog::serialSink<decltype(serial), serial>()))
+#define FMT_LOG_REMOVE_SERIAL_SINK(serial) FMT_LOG_REMOVE_SINK((fmtlog::serialSink<decltype(serial), serial>()))
 #endif
 
 /**--------------------------------------------------------------------------------------
@@ -239,6 +244,7 @@ namespace fmtlog
 
 #if defined(ARDUINO)
 #define LOG_ADD_SERIAL_SINK(serial) FMT_LOG_ADD_SERIAL_SINK(serial)
+#define LOG_REMOVE_SERIAL_SINK(serial) FMT_LOG_REMOVE_SERIAL_SINK(serial)
 #endif
 
 #endif // FMT_LOG_SHORT_MACROS
