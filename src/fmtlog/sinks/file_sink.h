@@ -30,6 +30,7 @@ namespace fmtlog
     public:
         FileSink(FileSystem &fs, const char *path, const Formatter &formatter = defaultFormatter())
             : MutexSink<Mutex>(formatter), _fs(fs), _path(path), _file() {}
+        FileSink(FileSystem &, const char *, const Formatter &&) = delete;
 
         ~FileSink() override
         {

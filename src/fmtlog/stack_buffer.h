@@ -13,8 +13,6 @@ namespace fmtlog
         class StackBuffer
         {
         public:
-            using value_type = char;
-
             StackBuffer() : _size(0), _onHeap(false) {}
             StackBuffer(const StackBuffer &) = delete;
             StackBuffer &operator=(const StackBuffer &) = delete;

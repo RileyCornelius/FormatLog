@@ -13,7 +13,7 @@
 #if __has_include(<freertos/FreeRTOS.h>) && __has_include(<freertos/semphr.h>)
 #include "mutexes/freertos_mutex.h"
 #endif
-#elif defined(__FREERTOS) || defined(ARDUINO_NRF52_ADAFRUIT) || defined(INC_FREERTOS_H)
+#elif defined(__FREERTOS) || defined(INC_FREERTOS_H)
 #if __has_include(<FreeRTOS.h>) && __has_include(<semphr.h>)
 #include "mutexes/freertos_mutex.h"
 #endif
