@@ -201,6 +201,8 @@ namespace fmtlog
  * Default-logger control macros
  *-------------------------------------------------------------------------------------*/
 
+#if FMT_LOG_ACTIVE_LEVEL < FMT_LOG_LEVEL_OFF || FMT_LOG_PRINT_ENABLE
+
 #define FMT_LOG_ADD_SINK(sink) FMT_LOG_LOGGER.addSink(sink)
 #define FMT_LOG_REMOVE_SINK(sink) FMT_LOG_LOGGER.removeSink(sink)
 #define FMT_LOG_SET_LEVEL(level) FMT_LOG_LOGGER.setLevel(level)
@@ -212,6 +214,23 @@ namespace fmtlog
 #if defined(ARDUINO)
 #define FMT_LOG_ADD_SERIAL_SINK(serial) FMT_LOG_ADD_SINK((fmtlog::serialSink<decltype(serial), serial>()))
 #define FMT_LOG_REMOVE_SERIAL_SINK(serial) FMT_LOG_REMOVE_SINK((fmtlog::serialSink<decltype(serial), serial>()))
+#endif
+
+#else
+
+#define FMT_LOG_ADD_SINK(sink) ((void)0, false)
+#define FMT_LOG_REMOVE_SINK(sink) ((void)0, false)
+#define FMT_LOG_SET_LEVEL(level) ((void)0)
+#define FMT_LOG_GET_LEVEL() ((void)0, fmtlog::Level::Off)
+#define FMT_LOG_SET_FLUSH_LEVEL(level) ((void)0)
+#define FMT_LOG_GET_FLUSH_LEVEL() ((void)0, fmtlog::Level::Off)
+#define FMT_LOG_FLUSH() ((void)0)
+
+#if defined(ARDUINO)
+#define FMT_LOG_ADD_SERIAL_SINK(serial) ((void)0, false)
+#define FMT_LOG_REMOVE_SERIAL_SINK(serial) ((void)0, false)
+#endif
+
 #endif
 
 /**--------------------------------------------------------------------------------------

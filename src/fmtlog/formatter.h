@@ -40,26 +40,6 @@ namespace fmtlog
         bool color = FMT_LOG_COLOR != 0;
     };
 
-    // Renders "[time][LEVEL][file:line] payload", optionally wrapped in an ANSI level color.
-    class PreambleFormatter : public Formatter
-    {
-    public:
-        PreambleFormatter();
-        explicit PreambleFormatter(const PreambleOptions &options);
-
-        void format(const LogMessage &message, memory_buf_t &dest) const override;
-
-        const PreambleOptions &options() const;
-        // Setup-time only; not synchronized with concurrent format() calls.
-        void setOptions(const PreambleOptions &options);
-
-    private:
-        PreambleOptions _options;
-    };
-
-    // Shared PreambleFormatter with default PreambleOptions.
-    const Formatter &defaultFormatter();
-
     namespace internal
     {
         inline string_view_t levelColor(Level level)
@@ -113,81 +93,83 @@ namespace fmtlog
         }
     } // namespace internal
 
-    inline PreambleFormatter::PreambleFormatter() : _options() {}
-
-    inline PreambleFormatter::PreambleFormatter(const PreambleOptions &options) : _options(options) {}
-
-    inline void PreambleFormatter::format(const LogMessage &message, memory_buf_t &dest) const
+    // Renders "[time][LEVEL][file:line] payload", optionally wrapped in an ANSI level color.
+    class PreambleFormatter : public Formatter
     {
-        if (_options.color)
-        {
-            fmtlog::append(dest, internal::levelColor(message.level));
-        }
+    public:
+        PreambleFormatter() : _options() {}
+        explicit PreambleFormatter(const PreambleOptions &options) : _options(options) {}
 
-        const size_t preambleStart = dest.size();
-
-        if (_options.time == TimeFormat::Millis)
+        void format(const LogMessage &message, memory_buf_t &dest) const override
         {
-            fmtlog::format_to(dest, "[{:7}]", message.time);
-        }
-        else if (_options.time == TimeFormat::HHMMSS)
-        {
-            const Timestamp totalSeconds = message.time / 1000;
-            const Timestamp hours = totalSeconds / 3600;
-            const Timestamp minutes = (totalSeconds / 60) % 60;
-            const Timestamp seconds = totalSeconds % 60;
-            fmtlog::format_to(dest, "[{:02}:{:02}:{:02}]", hours, minutes, seconds);
-        }
-
-        const string_view_t name = levelName(message.level, _options.level);
-        if (name.size() != 0)
-        {
-            fmtlog::append(dest, "[");
-            fmtlog::append(dest, name);
-            fmtlog::append(dest, "]");
-        }
-
-        const SourceLocation &source = message.source;
-        if (_options.source != SourceFormat::None && !source.empty())
-        {
-            if (_options.source == SourceFormat::File)
+            if (_options.color)
             {
-                fmtlog::format_to(dest, "[{}]", internal::fileStem(source.file));
+                fmtlog::append(dest, internal::levelColor(message.level));
             }
-            else if (_options.source == SourceFormat::FileLineFunction && source.function != nullptr && source.function[0] != '\0')
+
+            const size_t preambleStart = dest.size();
+
+            if (_options.time == TimeFormat::Millis)
             {
-                fmtlog::format_to(dest, "[{}:{} {}()]", internal::fileStem(source.file), source.line, string_view_t(source.function));
+                fmtlog::format_to(dest, "[{:7}]", message.time);
             }
-            else
+            else if (_options.time == TimeFormat::HHMMSS)
             {
-                fmtlog::format_to(dest, "[{}:{}]", internal::fileStem(source.file), source.line);
+                const Timestamp totalSeconds = message.time / 1000;
+                const Timestamp hours = totalSeconds / 3600;
+                const Timestamp minutes = (totalSeconds / 60) % 60;
+                const Timestamp seconds = totalSeconds % 60;
+                fmtlog::format_to(dest, "[{:02}:{:02}:{:02}]", hours, minutes, seconds);
             }
+
+            const string_view_t name = levelName(message.level, _options.level);
+            if (name.size() != 0)
+            {
+                fmtlog::append(dest, "[");
+                fmtlog::append(dest, name);
+                fmtlog::append(dest, "]");
+            }
+
+            const SourceLocation &source = message.source;
+            if (_options.source != SourceFormat::None && !source.empty())
+            {
+                if (_options.source == SourceFormat::File)
+                {
+                    fmtlog::format_to(dest, "[{}]", internal::fileStem(source.file));
+                }
+                else if (_options.source == SourceFormat::FileLineFunction && source.function != nullptr && source.function[0] != '\0')
+                {
+                    fmtlog::format_to(dest, "[{}:{} {}()]", internal::fileStem(source.file), source.line, string_view_t(source.function));
+                }
+                else
+                {
+                    fmtlog::format_to(dest, "[{}:{}]", internal::fileStem(source.file), source.line);
+                }
+            }
+
+            if (dest.size() != preambleStart)
+            {
+                fmtlog::append(dest, " ");
+            }
+
+            fmtlog::append(dest, message.payload);
+
+            if (_options.color)
+            {
+                fmtlog::append(dest, internal::colorReset());
+            }
+            fmtlog::append(dest, FMT_LOG_EOL);
         }
 
-        if (dest.size() != preambleStart)
-        {
-            fmtlog::append(dest, " ");
-        }
+        const PreambleOptions &options() const { return _options; }
+        // Setup-time only; not synchronized with concurrent format() calls.
+        void setOptions(const PreambleOptions &options) { _options = options; }
 
-        fmtlog::append(dest, message.payload);
+    private:
+        PreambleOptions _options;
+    };
 
-        if (_options.color)
-        {
-            fmtlog::append(dest, internal::colorReset());
-        }
-        fmtlog::append(dest, FMT_LOG_EOL);
-    }
-
-    inline const PreambleOptions &PreambleFormatter::options() const
-    {
-        return _options;
-    }
-
-    inline void PreambleFormatter::setOptions(const PreambleOptions &options)
-    {
-        _options = options;
-    }
-
+    // Shared PreambleFormatter with default PreambleOptions.
     inline const Formatter &defaultFormatter()
     {
         static const PreambleFormatter formatter;

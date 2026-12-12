@@ -6,7 +6,7 @@ void setup()
     LOG_ADD_SERIAL_SINK(Serial);
     delay(1000);
 
-    fmtlog::println("Starting up...");
+    LOG_PRINTLN("Starting up...");
 
     LOG_TRACE("Trace message");
     LOG_DEBUG("Debug value: {}", 42);
