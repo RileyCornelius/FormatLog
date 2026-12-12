@@ -13,45 +13,32 @@
 
 namespace fmtlog
 {
-    namespace internal
+    // Install the ESP-IDF UART driver on the port before logging.
+    template <typename Mutex>
+    class IdfUartSinkT : public MutexSink<Mutex>
     {
-        // Writes lines through the ESP-IDF UART driver. Works with or without Arduino.
-        // The UART driver must already be installed on port before logging.
-        template <typename Mutex>
-        class IdfUartSink : public MutexSink<Mutex>
+    public:
+        explicit IdfUartSinkT(uart_port_t port, const Formatter &formatter = defaultFormatter())
+            : MutexSink<Mutex>(formatter), _port(port) {}
+        IdfUartSinkT(uart_port_t port, const Formatter &&) = delete;
+
+        void write(string_view_t data) override
         {
-        public:
-            explicit IdfUartSink(uart_port_t port, const Formatter &formatter = defaultFormatter());
-            IdfUartSink(uart_port_t port, const Formatter &&) = delete;
+            std::lock_guard<Mutex> lock(this->_mutex);
+            uart_write_bytes(_port, data.data(), data.size());
+        }
 
-            void write(string_view_t data) override;
-            void flush() override;
+        void flush() override
+        {
+            std::lock_guard<Mutex> lock(this->_mutex);
+            uart_wait_tx_done(_port, pdMS_TO_TICKS(FMT_LOG_UART_FLUSH_TIMEOUT_MS));
+        }
 
-        private:
-            using MutexSink<Mutex>::_mutex;
+    private:
+        uart_port_t _port;
+    };
 
-            uart_port_t _port;
-        };
-    } // namespace internal
-
-    template <typename Mutex>
-    internal::IdfUartSink<Mutex>::IdfUartSink(uart_port_t port, const Formatter &formatter) : MutexSink<Mutex>(formatter), _port(port) {}
-
-    template <typename Mutex>
-    void internal::IdfUartSink<Mutex>::write(string_view_t data)
-    {
-        std::lock_guard<Mutex> lock(_mutex);
-        uart_write_bytes(_port, data.data(), data.size());
-    }
-
-    template <typename Mutex>
-    void internal::IdfUartSink<Mutex>::flush()
-    {
-        std::lock_guard<Mutex> lock(_mutex);
-        uart_wait_tx_done(_port, pdMS_TO_TICKS(FMT_LOG_UART_FLUSH_TIMEOUT_MS));
-    }
-
-    using IdfUartSink = internal::IdfUartSink<DefaultMutex>;
+    using IdfUartSink = IdfUartSinkT<DefaultMutex>;
 
 } // namespace fmtlog
 

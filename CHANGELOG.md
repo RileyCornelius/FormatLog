@@ -5,6 +5,7 @@
 ### Changed
 
 - All sinks now default to `fmtlog::NullMutex`, including on FreeRTOS. Set `FMT_LOG_DEFAULT_MUTEX` to `fmtlog::FreeRtosMutex` before including `FormatLog.h` to enable FreeRTOS locking.
+- Use `fmtlog::PrintSinkT<Mutex>` or `fmtlog::IdfUartSinkT<Mutex>` to select a mutex for one sink.
 - Rename `FMT_LOG_MUTEX` to `FMT_LOG_DEFAULT_MUTEX` and add Zephyr and CMSIS-RTOS2 mutexes. Platform checks only control which adapters are available.
 - File storage no longer uses `std::shared_ptr`; the user owns the file sink (breaking):
   - `LOG_SET_FILE_STORAGE(fs, ...)` → `LOG_SET_FILE_STORAGE(sink)`: create the sink with `LOG_CREATE_ROTATING_FILE_STORAGE(fs, ...)` (e.g. as a global) and attach it

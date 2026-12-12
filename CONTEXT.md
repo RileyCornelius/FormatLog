@@ -64,7 +64,7 @@ Platform checks make the following types available. They never change the defaul
 | `fmtlog::ZephyrMutex` | `__ZEPHYR__` | `fmtlog/mutexes/zephyr_mutex.h` |
 | `fmtlog::CmsisMutex` | `RTE_CMSIS_RTOS2` or a prior include of `cmsis_os2.h` | `fmtlog/mutexes/cmsis_mutex.h` |
 
-For a single sink, supply the mutex as a template argument where supported. For example, `fmtlog::FileSink<fs::FS, fmtlog::FreeRtosMutex>` leaves the default unchanged.
+`PrintSink` and `IdfUartSink` use `DefaultMutex`. To select a mutex for one sink, use `fmtlog::PrintSinkT<Mutex>`, `fmtlog::IdfUartSinkT<Mutex>`, or `fmtlog::FileSink<FileSystem, Mutex>`. For example, `fmtlog::PrintSinkT<fmtlog::FreeRtosMutex> sharedSerial(Serial);` leaves the default unchanged.
 
 Share one sink between tasks that use the same port. Use RTOS mutexes only in task context. Construct CMSIS sinks after `osKernelInitialize()`. FreeRTOS requires `configUSE_MUTEXES=1` and uses static allocation when available. If a kernel call reports a mutex failure, the adapter calls `std::abort()`. This prevents a write after a failed lock.
 

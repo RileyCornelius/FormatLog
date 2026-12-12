@@ -697,7 +697,7 @@ namespace
 void test_printSinkUsesSelectedMutex()
 {
     CapturePort port;
-    fmtlog::internal::PrintSink<CountingMutex> sink(port);
+    fmtlog::PrintSinkT<CountingMutex> sink(port);
     fmtlog::PrintSink defaultSink(port);
     CountingMutex::locks = CountingMutex::unlocks = 0;
 
