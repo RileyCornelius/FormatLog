@@ -55,5 +55,6 @@ Ask before implementing any item below.
 - **Error handling**: `ErrorHandler` callback across `-fno-exceptions` targets.
 - **Runtime reconfiguration**: thread-safe `addSink()`, `removeSink()`, `setFormatter()`, `setOptions()`.
 - **More formatters**: `%`-pattern `PatternFormatter` and custom user formatters (the `Formatter` seam already fits them).
-- **v1 utilities**: `FMT_LOG_ASSERT`, `FMT_LOG_CHECK`, panic handler, benchmark macros, stopwatch, rotating file sink, backtrace ring buffer.
+- **FL-12. Keep recent logs in RAM.** Planned feature. Add a fixed-capacity `RingBufferSink` that copies the most recent lines. Let the application dump them in order to another sink after an error and clear the history. Specify how to handle long lines and wraparound. Release the buffer lock before calling the destination sink.
+- **v1 utilities**: `FMT_LOG_ASSERT`, `FMT_LOG_CHECK`, panic handler, benchmark macros, stopwatch, rotating file sink.
 - **Upstream `{fmt}`**: replace the `rileyc/FmtLib` fork once Arduino build-macro constraints are resolved.

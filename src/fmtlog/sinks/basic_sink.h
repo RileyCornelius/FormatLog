@@ -29,6 +29,7 @@ namespace fmtlog
         bool shouldLog(Level level) const override { return level != Level::Off && level >= _level; }
 
         void setFormatter(const Formatter &formatter) { _formatter = &formatter; }
+        void setFormatter(const Formatter &&) = delete;
         const Formatter &formatter() const { return *_formatter; }
 
     private:

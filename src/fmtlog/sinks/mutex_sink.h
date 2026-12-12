@@ -15,7 +15,7 @@ namespace fmtlog
         MutexSink(const Formatter &&) = delete;
 
     protected:
-        Mutex _mutex;
+        mutable Mutex _mutex;
     };
 
 } // namespace fmtlog

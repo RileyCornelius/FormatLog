@@ -2,90 +2,68 @@ name: Arduino Build
 
 on:
   push:
-    branches:
-      - main
-      - develop
-    paths-ignore:
-      - .git*
-      - "**.md"
-      - "library.properties"
-      - "library.json"
+    branches: [main, develop]
+    paths-ignore: ["**.md"]
   pull_request:
-    branches:
-      - main
-      - develop
-    paths-ignore:
-      - .git*
-      - "**.md"
-      - "library.properties"
-      - "library.json"
+    branches: [main, develop]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
 
 jobs:
+  tests:
+    name: Build ESP32-S3 test firmware
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install platformio==6.1.19
+      - run: pio test -e esp32-s3-devkitc-1 --without-uploading --without-testing
+
   build:
-    name: "Build Test: ${{ matrix.board.arch }}:${{ matrix.board.name }}"
-    runs-on: ubuntu-latest
+    name: Compile examples for ${{ matrix.platform }}:${{ matrix.board }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        board:
-          - vendor: esp8266
-            arch: esp8266
-            name: generic
-          - vendor: esp32
-            arch: esp32
-            name: esp32
-          - vendor: esp32
-            arch: esp32
-            name: esp32s3
-          - vendor: esp32
-            arch: esp32
-            name: esp32c3
-          - vendor: rp2040
-            arch: rp2040
-            name: rpipico
-          - vendor: rp2040
-            arch: rp2040
-            name: rpipico2
-          - vendor: STMicroelectronics
-            arch: stm32
-            name: Nucleo_64:pnum=NUCLEO_F401RE
-          - vendor: teensy
-            arch: avr
-            name: teensy41
         include:
-          - index: https://arduino.esp8266.com/stable/package_esp8266com_index.json
-            board:
-              vendor: esp8266
-          - index: https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
-            board:
-              vendor: esp32
-          - index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
-            board:
-              vendor: rp2040
-          - index: https://www.pjrc.com/teensy/package_teensy_index.json
-            board:
-              vendor: teensy
-          - index: https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
-            board:
-              vendor: STMicroelectronics
+          - platform: esp8266:esp8266
+            board: generic
+            index: https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          - platform: esp32:esp32
+            board: esp32
+            index: &esp32-index https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          - platform: esp32:esp32
+            board: esp32s3
+            index: *esp32-index
+          - platform: esp32:esp32
+            board: esp32c3
+            index: *esp32-index
+          - platform: rp2040:rp2040
+            board: rpipico
+            index: &pico-index https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+          - platform: rp2040:rp2040
+            board: rpipico2
+            index: *pico-index
+          - platform: STMicroelectronics:stm32
+            board: Nucleo_64:pnum=NUCLEO_F401RE
+            index: https://raw.githubusercontent.com/stm32duino/BoardManagerFiles/main/package_stmicroelectronics_index.json
+          - platform: teensy:avr
+            board: teensy41
+            index: https://www.pjrc.com/teensy/package_teensy_index.json
     steps:
-      - uses: actions/checkout@v4
-      - uses: arduino/arduino-lint-action@v2
-        with:
-          library-manager: false
+      - uses: actions/checkout@v7
       - name: Compile example sketches
         uses: arduino/compile-sketches@v1
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          fqbn: ${{ matrix.board.vendor }}:${{ matrix.board.arch }}:${{ matrix.board.name }}
+          fqbn: ${{ matrix.platform }}:${{ matrix.board }}
           platforms: |
-            - name: ${{ matrix.board.vendor }}:${{ matrix.board.arch }}
+            - name: ${{ matrix.platform }}
               source-url: ${{ matrix.index }}
-          sketch-paths: |
-            - examples/basic
-            - examples/preamble
-            - examples/multi_sink
           libraries: |
             - source-path: ./
             - name: FmtLib
-          verbose: true
+              version: "12.1.0"

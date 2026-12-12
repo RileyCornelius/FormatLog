@@ -22,7 +22,7 @@
 #elif defined(ARDUINO_ARCH_RP2040)
 #define FMT_LOG_FILE_APPEND_MODE "a"
 #else
-#define FMT_LOG_FILE_APPEND_MODE FILE_WRITE
+#define FMT_LOG_FILE_APPEND_MODE "a"
 #endif
 #endif
 
@@ -87,6 +87,7 @@ namespace fmtlog
     template <typename FileSystem, typename Mutex>
     bool FileSink<FileSystem, Mutex>::isOpen() const
     {
+        std::lock_guard<Mutex> lock(_mutex);
         return static_cast<bool>(_file);
     }
 

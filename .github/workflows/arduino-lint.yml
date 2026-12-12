@@ -1,11 +1,16 @@
+name: Arduino Lint
+
 on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
   lint:
-    name: Arduino Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: arduino/arduino-lint-action@v2
+      - uses: actions/checkout@v7
+      - uses: arduino/arduino-lint-action@v3
         with:
           library-manager: update
           compliance: strict
