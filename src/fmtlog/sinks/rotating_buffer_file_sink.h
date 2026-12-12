@@ -38,7 +38,7 @@ namespace fmtlog
             if (!this->_file || data.size() == 0)
                 return;
 
-            if (shouldRotateBuffered(data.size()))
+            if (this->shouldRotate(data.size(), _buffered))
             {
                 drainBuffer();
                 if (!this->startNewFile())
@@ -47,26 +47,19 @@ namespace fmtlog
 
             if (data.size() >= BufferSize)
             {
-                if (_buffered > 0)
-                    drainBuffer();
+                drainBuffer();
                 this->writeToFile(data.data(), data.size());
                 this->_file.flush();
                 return;
             }
 
             if (data.size() > BufferSize - _buffered)
-            {
-                drainBuffer();
-                this->_file.flush();
-            }
+                flushBuffer();
 
             std::memcpy(_buffer.data() + _buffered, data.data(), data.size());
             _buffered += data.size();
             if (_buffered == BufferSize)
-            {
-                drainBuffer();
-                this->_file.flush();
-            }
+                flushBuffer();
         }
 
         void flush() override
@@ -75,8 +68,7 @@ namespace fmtlog
             if (!this->_file)
                 return;
 
-            drainBuffer();
-            this->_file.flush();
+            flushBuffer();
         }
 
         void close() override
@@ -100,21 +92,22 @@ namespace fmtlog
         }
 
     protected:
-        bool shouldRotateBuffered(size_t bytes) const
+        void flushBuffer()
         {
-            const size_t total = this->currentSize() + _buffered;
-            if (this->maxSize() == 0 || total == 0)
-                return false;
-
-            return total >= this->maxSize() || bytes > this->maxSize() - total;
+            drainBuffer();
+            this->_file.flush();
         }
 
         void drainBuffer()
         {
-            if (_buffered == 0)
-                return;
-
-            this->writeToFile(_buffer.data(), _buffered);
+            size_t offset = 0;
+            while (offset < _buffered)
+            {
+                const size_t written = this->writeToFile(_buffer.data() + offset, _buffered - offset);
+                if (written == 0)
+                    break;
+                offset += written;
+            }
             _buffered = 0;
         }
 

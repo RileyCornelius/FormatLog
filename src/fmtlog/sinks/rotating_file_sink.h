@@ -14,7 +14,7 @@ namespace fmtlog
             : FileSink<FileSystem, Mutex>(fs, path, formatter),
               _maxSize(maxSize),
               _maxFiles(maxFiles),
-              _rotateOnInit(rotateOnInit) {}
+              _pendingInitRotate(rotateOnInit) {}
 
         RotatingFileSink(FileSystem &fs, const char *path, size_t maxSize, size_t maxFiles,
                          const Formatter &formatter)
@@ -42,22 +42,21 @@ namespace fmtlog
         }
 
     protected:
-        size_t maxSize() const { return _maxSize; }
-        size_t currentSize() const { return _currentSize; }
-
         size_t writeToFile(const char *data, size_t size)
         {
             const size_t written = this->_file.write(reinterpret_cast<const uint8_t *>(data), size);
             _currentSize += written;
             return written;
         }
-        bool shouldRotate(size_t bytes) const
+
+        bool shouldRotate(size_t bytes, size_t pending = 0) const
         {
+            const size_t total = _currentSize + pending;
             // Keep an oversized record intact in an empty file.
-            if (_maxSize == 0 || _currentSize == 0)
+            if (_maxSize == 0 || total == 0)
                 return false;
 
-            return _currentSize >= _maxSize || bytes > _maxSize - _currentSize;
+            return total >= _maxSize || bytes > _maxSize - total;
         }
 
         bool openFile() override
@@ -66,9 +65,9 @@ namespace fmtlog
                 return false;
 
             _currentSize = static_cast<size_t>(this->_file.size());
-            if (!_initialized)
+            if (_pendingInitRotate)
             {
-                if (_rotateOnInit && _currentSize > 0)
+                if (_currentSize > 0)
                 {
                     this->_file.close();
                     if (!archiveFile() || !FileSink<FileSystem, Mutex>::openFile())
@@ -76,7 +75,7 @@ namespace fmtlog
 
                     _currentSize = static_cast<size_t>(this->_file.size());
                 }
-                _initialized = true;
+                _pendingInitRotate = false;
             }
             return true;
         }
@@ -135,8 +134,7 @@ namespace fmtlog
         size_t _maxSize;
         size_t _maxFiles;
         size_t _currentSize = 0;
-        bool _rotateOnInit = false;
-        bool _initialized = false;
+        bool _pendingInitRotate = false;
     };
 
 } // namespace fmtlog

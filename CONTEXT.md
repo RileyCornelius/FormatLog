@@ -60,7 +60,7 @@ Platform checks make the following types available. They never change the defaul
 
 | Mutex type | Platform check | Adapter header |
 |---|---|---|
-| `fmtlog::FreeRtosMutex` | ESP-IDF, Arduino-Pico with FreeRTOS, Adafruit nRF52, or a prior include of `FreeRTOS.h` | `fmtlog/mutexes/freertos_mutex.h` |
+| `fmtlog::FreeRtosMutex` | ESP-IDF, Arduino-Pico with FreeRTOS, or a prior include of `FreeRTOS.h` | `fmtlog/mutexes/freertos_mutex.h` |
 | `fmtlog::ZephyrMutex` | `__ZEPHYR__` | `fmtlog/mutexes/zephyr_mutex.h` |
 | `fmtlog::CmsisMutex` | `RTE_CMSIS_RTOS2` or a prior include of `cmsis_os2.h` | `fmtlog/mutexes/cmsis_mutex.h` |
 
@@ -79,7 +79,7 @@ fmtlog::RotatingFileSink<fs::FS> logFile(LittleFS, "/log.txt", 16384, 3);
 
 `RotatingFileSink<FileSystem, Mutex>` derives from `FileSink<FileSystem, Mutex>`, and `RotatingBufferFileSink<FileSystem, BufferSize, Mutex>` derives from `RotatingFileSink<FileSystem, Mutex>`. All file sinks borrow the filesystem and path. Keep the path valid and unchanged for the lifetime of the sink. Use one sink per file. Writes are ignored while closed. Calling `open()` twice keeps the same handle. Call `close()` before unmounting the filesystem; `RotatingBufferFileSink` drains its RAM buffer on `flush()`, `close()`, destruction, rotation, and when the buffer fills. If `FMT_LOG_COLOR` is enabled globally, pass a `PreambleFormatter` with `color = false` to file sinks to keep ANSI codes out of log files.
 
-The rotating sink reads the file size on open and counts bytes accepted by each write. It holds the same mutex across the size check, rotation and write. Both file sinks open files through `FileTraits<FileSystem>::openAppend()`, defaulting to string mode `"a"` (such as ESP32/RP2040 `fs::FS`). Include `<fmtlog/sinks/sdfat_traits.h>` for `SdFat`, `SdFat32`, `SdExFat`, and `SdFs`, or specialize `FileTraits` for a custom filesystem. The filesystem must support `exists()`, `remove()` and `rename()`. The file must support `size()`. If the file type provides `isDirectory()`, `FileSink::open()` rejects directories at the log path.
+The rotating sink reads the file size on open and counts bytes accepted by each write. It holds the same mutex across the size check, rotation and write. All file sinks open files through `FileTraits<FileSystem>::openAppend()`, defaulting to string mode `"a"` (such as ESP32/RP2040 `fs::FS`). Include `<fmtlog/sinks/sdfat_traits.h>` for `SdFat`, `SdFat32`, `SdExFat`, and `SdFs`, or specialize `FileTraits` for a custom filesystem. The filesystem must support `exists()`, `remove()` and `rename()`. The file must support `size()`. If the file type provides `isDirectory()`, `FileSink::open()` rejects directories at the log path.
 
 - `maxSize` is the byte limit. The sink rotates before a write would exceed the limit. A single oversized write goes into an empty file. Set the limit to zero for manual rotation only.
 - `maxFiles` counts backups. The example keeps `/log.txt` and up to three backups. The newest is `/log.1.txt`. The sink reuses the first free slot after an interrupted rotation. It removes the oldest backup only when all slots are full. With zero backups, rotation deletes and recreates the active file.

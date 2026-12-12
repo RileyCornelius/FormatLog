@@ -12,12 +12,17 @@ namespace
         std::string *text;
         size_t writeLimit;
         bool directory;
+        int *flushes;
 
         explicit operator bool() const { return text != nullptr; }
         bool isDirectory() const { return directory; }
         size_t size() const { return text->size(); }
         void close() { text = nullptr; }
-        void flush() {}
+        void flush()
+        {
+            if (flushes)
+                ++(*flushes);
+        }
 
         size_t write(const uint8_t *data, size_t bytes)
         {
@@ -36,12 +41,13 @@ namespace
         std::string failRenameFrom;
         std::string directory;
         bool failRemove = false;
+        int flushes = 0;
 
         MemoryFile open(const char *path, const char *mode)
         {
             if (failOpen || (mode[0] == 'r' && !exists(path)))
                 return {};
-            return {&files[path], writeLimit, directory == path};
+            return {&files[path], writeLimit, directory == path, &flushes};
         }
 
         bool exists(const char *path) const { return files.count(path) != 0; }
@@ -402,21 +408,27 @@ namespace
             sink.write("ab");
             sink.write("cd");
             TEST_ASSERT_EQUAL_STRING("", fs.files["/log.txt"].c_str());
+            TEST_ASSERT_EQUAL_INT(0, fs.flushes);
 
             sink.write("ef");
             TEST_ASSERT_EQUAL_STRING("abcdef", fs.files["/log.txt"].c_str());
+            TEST_ASSERT_EQUAL_INT(1, fs.flushes);
 
             sink.write("gh");
             TEST_ASSERT_EQUAL_STRING("abcdef", fs.files["/log.txt"].c_str());
+            TEST_ASSERT_EQUAL_INT(1, fs.flushes);
 
             sink.write("ijklm");
             TEST_ASSERT_EQUAL_STRING("abcdefgh", fs.files["/log.txt"].c_str());
+            TEST_ASSERT_EQUAL_INT(2, fs.flushes);
 
             sink.flush();
             TEST_ASSERT_EQUAL_STRING("abcdefghijklm", fs.files["/log.txt"].c_str());
+            TEST_ASSERT_EQUAL_INT(3, fs.flushes);
 
             sink.write("no");
             TEST_ASSERT_EQUAL_STRING("abcdefghijklm", fs.files["/log.txt"].c_str());
+            TEST_ASSERT_EQUAL_INT(3, fs.flushes);
         }
         TEST_ASSERT_EQUAL_STRING("abcdefghijklmno", fs.files["/log.txt"].c_str());
     }
@@ -464,10 +476,32 @@ namespace
 
         sink.write("12345");
         TEST_ASSERT_EQUAL_STRING("ab12345", fs.files["/log.txt"].c_str());
+        TEST_ASSERT_EQUAL_INT(1, fs.flushes);
 
         sink.write("67890");
         TEST_ASSERT_EQUAL_STRING("ab12345", fs.files["/log.1.txt"].c_str());
         TEST_ASSERT_EQUAL_STRING("67890", fs.files["/log.txt"].c_str());
+        TEST_ASSERT_EQUAL_INT(2, fs.flushes);
+    }
+
+    void test_bufferedSinkDrainsPartialWritesAndStopsOnZeroWrite()
+    {
+        MemoryFS fs;
+        fs.writeLimit = 2;
+        fmtlog::RotatingBufferFileSink<MemoryFS, 8> sink(fs, "/log.txt", 100, 1);
+        TEST_ASSERT_TRUE(sink.open());
+
+        sink.write("abc");
+        sink.write("de");
+        sink.flush();
+        TEST_ASSERT_EQUAL_STRING("abcde", fs.files["/log.txt"].c_str());
+
+        fs.writeLimit = 0;
+        sink.close();
+        TEST_ASSERT_TRUE(sink.open());
+        sink.write("xyz");
+        sink.flush();
+        TEST_ASSERT_EQUAL_STRING("abcde", fs.files["/log.txt"].c_str());
     }
 }
 
@@ -490,4 +524,5 @@ void runFileSinkTests()
     RUN_TEST(test_bufferedSinkBatchesAndFlushesOnFullFlushCloseAndDestroy);
     RUN_TEST(test_bufferedSinkRotatesUsingBufferedSizeAndFlushesOnRotateAndClose);
     RUN_TEST(test_bufferedSinkOversizedWritePreservesOrderAndRotates);
+    RUN_TEST(test_bufferedSinkDrainsPartialWritesAndStopsOnZeroWrite);
 }
