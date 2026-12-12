@@ -60,7 +60,7 @@ namespace fmtlog
     // Shared PreambleFormatter with default PreambleOptions.
     const Formatter &defaultFormatter();
 
-    namespace detail
+    namespace internal
     {
         inline string_view_t levelColor(Level level)
         {
@@ -111,7 +111,7 @@ namespace fmtlog
             const char *stop = dot != nullptr && dot != start ? dot : end;
             return string_view_t(start, static_cast<size_t>(stop - start));
         }
-    } // namespace detail
+    } // namespace internal
 
     inline PreambleFormatter::PreambleFormatter() : _options() {}
 
@@ -121,7 +121,7 @@ namespace fmtlog
     {
         if (_options.color)
         {
-            fmtlog::append(dest, detail::levelColor(message.level));
+            fmtlog::append(dest, internal::levelColor(message.level));
         }
 
         const size_t preambleStart = dest.size();
@@ -152,15 +152,15 @@ namespace fmtlog
         {
             if (_options.source == SourceFormat::File)
             {
-                fmtlog::format_to(dest, "[{}]", detail::fileStem(source.file));
+                fmtlog::format_to(dest, "[{}]", internal::fileStem(source.file));
             }
             else if (_options.source == SourceFormat::FileLineFunction && source.function != nullptr && source.function[0] != '\0')
             {
-                fmtlog::format_to(dest, "[{}:{} {}()]", detail::fileStem(source.file), source.line, string_view_t(source.function));
+                fmtlog::format_to(dest, "[{}:{} {}()]", internal::fileStem(source.file), source.line, string_view_t(source.function));
             }
             else
             {
-                fmtlog::format_to(dest, "[{}:{}]", detail::fileStem(source.file), source.line);
+                fmtlog::format_to(dest, "[{}:{}]", internal::fileStem(source.file), source.line);
             }
         }
 
@@ -173,7 +173,7 @@ namespace fmtlog
 
         if (_options.color)
         {
-            fmtlog::append(dest, detail::colorReset());
+            fmtlog::append(dest, internal::colorReset());
         }
         fmtlog::append(dest, FMT_LOG_EOL);
     }

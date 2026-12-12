@@ -7,7 +7,7 @@
 
 namespace fmtlog
 {
-    namespace detail
+    namespace internal
     {
         template <size_t StackSize>
         class StackBuffer
@@ -65,5 +65,5 @@ namespace fmtlog
             bool _onHeap;
             std::string _heap;
         };
-    } // namespace detail
+    } // namespace internal
 } // namespace fmtlog

@@ -43,7 +43,7 @@ namespace std
 
 namespace fmtlog
 {
-    namespace detail
+    namespace internal
     {
 #if defined(FMT_LOG_USE_STD_FORMAT)
         namespace backend = std;
@@ -67,11 +67,11 @@ namespace fmtlog
 #endif
     }
 
-    using string_view_t = detail::backend::string_view;
-    using format_args_t = detail::backend::format_args;
+    using string_view_t = internal::backend::string_view;
+    using format_args_t = internal::backend::format_args;
 
     template <typename... Args>
-    using format_string_t = detail::backend::format_string<Args...>;
+    using format_string_t = internal::backend::format_string<Args...>;
 
     // Excludes text types so they resolve to string_view_t; C++20 std::string_view still accepts nullptr_t.
     template <typename T>
@@ -81,7 +81,7 @@ namespace fmtlog
         int>::type;
 
 #if defined(FMT_LOG_USE_STD_FORMAT)
-    using memory_buf_t = detail::StackBuffer<FMT_LOG_BUFFER_SIZE>;
+    using memory_buf_t = internal::StackBuffer<FMT_LOG_BUFFER_SIZE>;
 #else
     using memory_buf_t = fmt::basic_memory_buffer<char, FMT_LOG_BUFFER_SIZE>;
 #endif
@@ -98,14 +98,14 @@ namespace fmtlog
 
     template <typename... Args>
     auto make_format_args(Args &...args)
-        -> decltype(detail::backend::make_format_args(detail::prepareArg(args)...))
+        -> decltype(internal::backend::make_format_args(internal::prepareArg(args)...))
     {
-        return detail::backend::make_format_args(detail::prepareArg(args)...);
+        return internal::backend::make_format_args(internal::prepareArg(args)...);
     }
 
     inline void vformat_to(memory_buf_t &buffer, string_view_t format, format_args_t args)
     {
-        detail::backend::vformat_to(std::back_inserter(buffer), format, args);
+        internal::backend::vformat_to(std::back_inserter(buffer), format, args);
     }
 
     template <typename... Args>

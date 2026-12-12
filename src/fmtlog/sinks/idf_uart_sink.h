@@ -13,7 +13,7 @@
 
 namespace fmtlog
 {
-    namespace detail
+    namespace internal
     {
         // Writes lines through the ESP-IDF UART driver. Works with or without Arduino.
         // The UART driver must already be installed on port before logging.
@@ -32,26 +32,26 @@ namespace fmtlog
 
             uart_port_t _port;
         };
-    } // namespace detail
+    } // namespace internal
 
     template <typename Mutex>
-    detail::IdfUartSink<Mutex>::IdfUartSink(uart_port_t port, const Formatter &formatter) : MutexSink<Mutex>(formatter), _port(port) {}
+    internal::IdfUartSink<Mutex>::IdfUartSink(uart_port_t port, const Formatter &formatter) : MutexSink<Mutex>(formatter), _port(port) {}
 
     template <typename Mutex>
-    void detail::IdfUartSink<Mutex>::write(string_view_t data)
+    void internal::IdfUartSink<Mutex>::write(string_view_t data)
     {
         std::lock_guard<Mutex> lock(_mutex);
         uart_write_bytes(_port, data.data(), data.size());
     }
 
     template <typename Mutex>
-    void detail::IdfUartSink<Mutex>::flush()
+    void internal::IdfUartSink<Mutex>::flush()
     {
         std::lock_guard<Mutex> lock(_mutex);
         uart_wait_tx_done(_port, pdMS_TO_TICKS(FMT_LOG_UART_FLUSH_TIMEOUT_MS));
     }
 
-    using IdfUartSink = detail::IdfUartSink<DefaultMutex>;
+    using IdfUartSink = internal::IdfUartSink<DefaultMutex>;
 
 } // namespace fmtlog
 
