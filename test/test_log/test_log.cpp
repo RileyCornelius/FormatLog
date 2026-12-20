@@ -1,7 +1,7 @@
 // More information about PlatformIO Unit Testing:
 // https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
 
-#include <Arduino.h>
+#include "test_platform.h"
 #include <FormatLog.h>
 #include <array>
 #include <string>
@@ -324,8 +324,69 @@ void test_loggerFormatsPayloadArguments()
 
     logger.info("x={} y={} z={:.2f}", 1, "two", 3.14159);
 
+#if defined(FMT_LOG_USE_ETL_FORMAT)
+    // ETL 20.49.0 always prints six fractional digits for f.
+    ASSERT_TEXT("x=1 y=two z=3.141590" FMT_LOG_EOL, sink.text);
+#else
     ASSERT_TEXT("x=1 y=two z=3.14" FMT_LOG_EOL, sink.text);
+#endif
 }
+
+void test_formatFieldsAndEscapedBraces()
+{
+    FMT_LOG_PRINT("{{{1:04X}}} {0} ", true, static_cast<uint8_t>(42));
+    FMT_LOG_PRINTLN("{} {}", static_cast<int8_t>(-7), std::string("ok"));
+    ASSERT_TEXT("{002A} true -7 ok" FMT_LOG_EOL, macroSink.text);
+}
+
+void test_formatSizedStrings()
+{
+    std::string text("a\0b", 3);
+    FMT_LOG_INFO("[{}] {}", text, fmtlog::string_view_t("xyz", 2));
+
+    const std::string expected = "[" + text + "] xy" FMT_LOG_EOL;
+    TEST_ASSERT_EQUAL_UINT(expected.size(), macroSink.text.size());
+    TEST_ASSERT_EQUAL_MEMORY(expected.data(), macroSink.text.data(), expected.size());
+}
+
+#if defined(FMT_LOG_USE_ETL_FORMAT)
+void test_formatEtlStrings()
+{
+    const etl::string<8> label("net{}");
+    FMT_LOG_INFO(label);
+    FMT_LOG_INFO("{} {}", label, etl::string_view("up"));
+    ASSERT_TEXT("net{}" FMT_LOG_EOL "net{} up" FMT_LOG_EOL, macroSink.text);
+}
+
+void test_formatEtlNullPointer()
+{
+    FMT_LOG_INFO("{}", nullptr);
+    ASSERT_TEXT("0x0" FMT_LOG_EOL, macroSink.text);
+}
+
+#if defined(ARDUINO)
+void test_etlFormatsArduinoString()
+{
+    const String label("ESP32");
+    etl::string<32> text;
+    etl::format_to(text, "[{:>6.3}][{}]", label, String());
+    TEST_ASSERT_EQUAL_STRING("[   ESP][]", text.c_str());
+
+    FMT_LOG_PRINT("[{:>6.3}][{}]", label, String());
+    ASSERT_TEXT(text.c_str(), macroSink.text);
+}
+#endif
+#endif
+
+#if defined(ARDUINO)
+void test_formatArduinoStrings()
+{
+    String label("net{}");
+    FMT_LOG_INFO(label);
+    FMT_LOG_INFO("{} {}", label, String("up"));
+    ASSERT_TEXT("net{}" FMT_LOG_EOL "net{} up" FMT_LOG_EOL, macroSink.text);
+}
+#endif
 
 void test_logPassesMessageFieldsToSink()
 {
@@ -680,6 +741,7 @@ void test_setFormatterChangesSinkOutput()
     ASSERT_TEXT("before" FMT_LOG_EOL "[INFO] after" FMT_LOG_EOL, sink.text);
 }
 
+#if defined(ARDUINO)
 namespace
 {
     struct CapturePort : Print
@@ -742,6 +804,7 @@ void test_serialSinkIsSharedPerPort()
     ASSERT_TEXT("a", portA.text);
     ASSERT_TEXT("ab", portB.text);
 }
+#endif
 
 void test_addSinkRejectsDuplicate()
 {
@@ -1204,8 +1267,10 @@ void setUp(void)
 void tearDown(void)
 {
     FMT_LOG_REMOVE_SINK(macroSink);
+#if defined(ARDUINO)
     FMT_LOG_REMOVE_SERIAL_SINK(portA);
     FMT_LOG_REMOVE_SERIAL_SINK(portB);
+#endif
     FMT_LOG_SET_LEVEL(Level::Trace);
     FMT_LOG_SET_FLUSH_LEVEL(Level::Off);
 }
@@ -1229,6 +1294,18 @@ void tests()
     RUN_TEST(test_levelHelpersUseMatchingLevel);
     RUN_TEST(test_levelHelpersOmitSourceLocation);
     RUN_TEST(test_loggerFormatsPayloadArguments);
+    RUN_TEST(test_formatFieldsAndEscapedBraces);
+    RUN_TEST(test_formatSizedStrings);
+#if defined(FMT_LOG_USE_ETL_FORMAT)
+    RUN_TEST(test_formatEtlStrings);
+    RUN_TEST(test_formatEtlNullPointer);
+#if defined(ARDUINO)
+    RUN_TEST(test_etlFormatsArduinoString);
+#endif
+#endif
+#if defined(ARDUINO)
+    RUN_TEST(test_formatArduinoStrings);
+#endif
     RUN_TEST(test_logPassesMessageFieldsToSink);
 
     RUN_TEST(test_sinkLevelFiltersIndependentlyOfLogger);
@@ -1273,9 +1350,11 @@ void tests()
     RUN_TEST(test_sinkUsesDefaultFormatter);
     RUN_TEST(test_setFormatterChangesSinkOutput);
 
+#if defined(ARDUINO)
     RUN_TEST(test_printSinkUsesSelectedMutex);
-    runFileSinkTests();
     RUN_TEST(test_serialSinkIsSharedPerPort);
+#endif
+    runFileSinkTests();
     RUN_TEST(test_addSinkRejectsDuplicate);
     RUN_TEST(test_addSinkRejectsWhenFull);
     RUN_TEST(test_removeSinkDetaches);
@@ -1315,6 +1394,7 @@ void tests()
     RUN_TEST(test_flushLevelMacroFlushesDefaultLogger);
 }
 
+#if defined(ARDUINO)
 void setup()
 {
     // NOTE!!! Wait for >2 secs if board doesn't support software reset via Serial.DTR/RTS
@@ -1328,3 +1408,11 @@ void setup()
 void loop()
 {
 }
+#else
+int main()
+{
+    UNITY_BEGIN();
+    tests();
+    return UNITY_END();
+}
+#endif

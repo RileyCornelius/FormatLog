@@ -1,4 +1,4 @@
-#include <Arduino.h>
+#include "test_platform.h"
 #include <fmtlog/sinks/rotating_buffer_file_sink.h>
 #include <map>
 #include <stdint.h>

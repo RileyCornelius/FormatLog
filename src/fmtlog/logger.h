@@ -182,7 +182,8 @@ namespace fmtlog
         template <typename... Args>
         void print(format_string_t<Args...> format, Args &&...args)
         {
-            writeFormat_(false, format.get(), fmtlog::make_format_args(args...));
+            auto store = fmtlog::make_format_args(args...);
+            writeFormat_(false, format.get(), store);
         }
 
         template <typename T, enable_if_not_text_t<T> = 0>
@@ -198,7 +199,8 @@ namespace fmtlog
         template <typename... Args>
         void println(format_string_t<Args...> format, Args &&...args)
         {
-            writeFormat_(true, format.get(), fmtlog::make_format_args(args...));
+            auto store = fmtlog::make_format_args(args...);
+            writeFormat_(true, format.get(), store);
         }
 
         template <typename T, enable_if_not_text_t<T> = 0>
@@ -223,7 +225,8 @@ namespace fmtlog
             {
                 return;
             }
-            logFormat_(source, level, format.get(), fmtlog::make_format_args(args...));
+            auto store = fmtlog::make_format_args(args...);
+            logFormat_(source, level, format.get(), store);
         }
 
         void logFormat_(const SourceLocation &source, Level level, string_view_t format, format_args_t args)

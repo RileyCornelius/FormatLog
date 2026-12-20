@@ -5,7 +5,11 @@
 #include <type_traits>
 #include "config.h"
 
-#if defined(FMT_LOG_USE_STD_FORMAT)
+#if defined(FMT_LOG_USE_STD_FORMAT) && defined(FMT_LOG_USE_ETL_FORMAT)
+#error "Define only one of FMT_LOG_USE_STD_FORMAT and FMT_LOG_USE_ETL_FORMAT"
+#elif defined(FMT_LOG_USE_ETL_FORMAT)
+#include <etl/format.h>
+#elif defined(FMT_LOG_USE_STD_FORMAT)
 #if defined(__has_include) && __has_include(<format>)
 #include <format>
 #endif
@@ -15,17 +19,34 @@
 #error "FMT_LOG_USE_STD_FORMAT requires C++20 <format> with std::format_string"
 #endif
 #include <string_view>
-#include "stack_buffer.h"
-#if defined(ARDUINO)
-#include <WString.h>
-#endif
 #elif defined(ARDUINO)
 #include <fmt.h>
 #else
 #include <fmt/format.h>
 #endif
 
-#if defined(FMT_LOG_USE_STD_FORMAT) && defined(ARDUINO)
+#if defined(FMT_LOG_USE_STD_FORMAT) || defined(FMT_LOG_USE_ETL_FORMAT)
+#include "stack_buffer.h"
+#if defined(ARDUINO)
+#include <WString.h>
+#endif
+#endif
+
+#if defined(FMT_LOG_USE_ETL_FORMAT) && defined(ARDUINO)
+namespace etl
+{
+    template <>
+    struct formatter<String> : formatter<string_view>
+    {
+        template <typename OutputIt>
+        OutputIt format(const String &value, format_context<OutputIt> &ctx)
+        {
+            const char *data = value.c_str();
+            return formatter<string_view>::format(string_view(data != nullptr ? data : "", value.length()), ctx);
+        }
+    };
+}
+#elif defined(FMT_LOG_USE_STD_FORMAT) && defined(ARDUINO)
 namespace std
 {
     template <>
@@ -43,8 +64,44 @@ namespace std
 
 namespace fmtlog
 {
+#if defined(FMT_LOG_USE_STD_FORMAT) || defined(FMT_LOG_USE_ETL_FORMAT)
+    using memory_buf_t = internal::StackBuffer<FMT_LOG_BUFFER_SIZE>;
+#else
+    using memory_buf_t = fmt::basic_memory_buffer<char, FMT_LOG_BUFFER_SIZE>;
+#endif
+
     namespace internal
     {
+#if defined(FMT_LOG_USE_ETL_FORMAT)
+        namespace backend
+        {
+            using etl::format_string;
+            using etl::string_view;
+            using etl::vformat_to;
+            using OutputIt = std::back_insert_iterator<memory_buf_t>;
+            using format_args = etl::format_args<OutputIt>;
+
+            // ETL copies views into the store and borrows the store during formatting.
+            template <typename... Args>
+            auto make_format_args(const Args &...args) -> decltype(etl::make_format_args<OutputIt>(args...))
+            {
+                return etl::make_format_args<OutputIt>(args...);
+            }
+        }
+
+        template <typename T>
+        const T &prepareArg(const T &value)
+        {
+            return value;
+        }
+
+        inline etl::string_view prepareArg(const std::string &value)
+        {
+            return etl::string_view(value.data(), value.size());
+        }
+
+        inline const void *prepareArg(decltype(nullptr)) { return nullptr; }
+#else
 #if defined(FMT_LOG_USE_STD_FORMAT)
         namespace backend = std;
 #else
@@ -65,6 +122,7 @@ namespace fmtlog
             return const_cast<T *&>(value);
         }
 #endif
+#endif
     }
 
     using string_view_t = internal::backend::string_view;
@@ -79,12 +137,6 @@ namespace fmtlog
         !std::is_convertible<const T &, string_view_t>::value ||
             std::is_same<typename std::remove_cv<T>::type, decltype(nullptr)>::value,
         int>::type;
-
-#if defined(FMT_LOG_USE_STD_FORMAT)
-    using memory_buf_t = internal::StackBuffer<FMT_LOG_BUFFER_SIZE>;
-#else
-    using memory_buf_t = fmt::basic_memory_buffer<char, FMT_LOG_BUFFER_SIZE>;
-#endif
 
     inline string_view_t to_string_view(const memory_buf_t &buffer)
     {
@@ -111,6 +163,7 @@ namespace fmtlog
     template <typename... Args>
     void format_to(memory_buf_t &buffer, format_string_t<Args...> format, Args &&...args)
     {
-        fmtlog::vformat_to(buffer, format.get(), fmtlog::make_format_args(args...));
+        auto store = fmtlog::make_format_args(args...);
+        fmtlog::vformat_to(buffer, format.get(), store);
     }
 }

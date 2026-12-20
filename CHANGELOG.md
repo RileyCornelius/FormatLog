@@ -4,6 +4,7 @@
 
 ### Added
 
+- Define `FMT_LOG_USE_ETL_FORMAT` to use Embedded Template Library. FmtLib remains the default.
 - `fmtlog::RotatingFileSink` rotates logs at a byte limit or when you call `rotate()`. Include `<fmtlog/sinks/rotating_file_sink.h>` after the filesystem header.
 
 ### Changed

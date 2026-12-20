@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Arduino.h>
+#include <stdint.h>
 #include <mutex>
 #include <utility>
 #include "mutex_sink.h"
