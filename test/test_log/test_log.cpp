@@ -499,6 +499,12 @@ void test_flushCallsEverySink()
     TEST_ASSERT_EQUAL(1, second.flushes);
 }
 
+void test_formatterTimeMillis()
+{
+    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::Millis, LevelText::None, SourceFormat::None, false);
+    ASSERT_TEXT("[   1234] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
+}
+
 void test_formatterTimeHHMMSS()
 {
     const fmtlog::PreambleOptions options = makeOptions(TimeFormat::HHMMSS, LevelText::None, SourceFormat::None, false);
@@ -1126,6 +1132,7 @@ void tests()
     RUN_TEST(test_printDoesNotFlush);
     RUN_TEST(test_flushCallsEverySink);
 
+    RUN_TEST(test_formatterTimeMillis);
     RUN_TEST(test_formatterTimeHHMMSS);
     RUN_TEST(test_formatterTimeHHMMSSMS);
     RUN_TEST(test_formatterSourceFile);
