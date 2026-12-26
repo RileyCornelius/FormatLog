@@ -62,12 +62,15 @@ jobs:
           - platform: esp32:esp32
             board: esp32
             index: &esp32-index https://espressif.github.io/arduino-esp32/package_esp32_index.json
+            unused_compiler: esp-rv32
           - platform: esp32:esp32
             board: esp32s3
             index: *esp32-index
+            unused_compiler: esp-rv32
           - platform: esp32:esp32
             board: esp32c3
             index: *esp32-index
+            unused_compiler: esp-x32
           - platform: rp2040:rp2040
             board: rpipico
             index: &pico-index https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
@@ -92,10 +95,11 @@ jobs:
           hash=$(curl -fsSL --retry 3 "${{ matrix.index }}" | sha256sum | cut -d ' ' -f 1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Cache the board core
+        id: core
         uses: actions/cache@v6
         with:
           path: ~/.arduino15/packages
-          key: arduino-${{ runner.os }}-${{ matrix.platform }}-${{ steps.index.outputs.hash }}
+          key: arduino-${{ runner.os }}-${{ matrix.platform }}-${{ matrix.unused_compiler && matrix.board || 'all' }}-${{ steps.index.outputs.hash }}
       - name: Compile example sketches
         uses: arduino/compile-sketches@v1
         with:
@@ -113,3 +117,11 @@ jobs:
             - source-path: ./
             - name: FmtLib
               version: "12.1.0"
+      # The esp32 core installs tools for every chip. Restoring all of them takes as long as a download.
+      - name: Remove unused ESP32 tools before saving the cache
+        if: matrix.unused_compiler && steps.core.outputs.cache-hit != 'true'
+        run: |
+          cd ~/.arduino15/packages/esp32/tools
+          rm -rf ${{ matrix.unused_compiler }} ./*-gdb openocd-esp32
+          find . -maxdepth 1 -name '*-libs' ! -name '${{ matrix.board }}-libs' -exec rm -rf {} +
+          du -sh -- *
