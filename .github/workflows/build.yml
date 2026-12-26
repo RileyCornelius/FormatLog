@@ -23,6 +23,29 @@ jobs:
       - run: python -m pip install platformio==6.1.19
       - name: Run host tests
         run: pio test -e native-fmt -e native-etl -e native-std
+
+  firmware:
+    name: Build ESP32-S3 test firmware
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install platformio==6.1.19
+      - name: Find the latest espressif32 release
+        id: espressif32
+        shell: bash
+        run: |
+          version=$(curl -fsSL --retry 3 https://api.registry.platformio.org/v3/packages/platformio/platform/espressif32 | jq -er .version.name)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache the ESP32 toolchain
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio/platforms
+            ~/.platformio/packages
+          key: platformio-${{ runner.os }}-espressif32-${{ steps.espressif32.outputs.version }}-${{ hashFiles('platformio.ini') }}
       - name: Build C++11 test firmware for ESP32-S3
         run: pio test -e esp32-s3-devkitc-1 -e esp32-s3-devkitc-1-etl --without-uploading --without-testing
 
@@ -61,6 +84,18 @@ jobs:
             index: https://www.pjrc.com/teensy/package_teensy_index.json
     steps:
       - uses: actions/checkout@v7
+      # The index changes with every core release, so a new release gets a new cache.
+      - name: Hash the board index
+        id: index
+        shell: bash
+        run: |
+          hash=$(curl -fsSL --retry 3 "${{ matrix.index }}" | sha256sum | cut -d ' ' -f 1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - name: Cache the board core
+        uses: actions/cache@v6
+        with:
+          path: ~/.arduino15/packages
+          key: arduino-${{ runner.os }}-${{ matrix.platform }}-${{ steps.index.outputs.hash }}
       - name: Compile example sketches
         uses: arduino/compile-sketches@v1
         with:
