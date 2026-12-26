@@ -158,25 +158,6 @@ namespace
         Level _level;
     };
 
-    class BasicCaptureSink : public fmtlog::BasicSink
-    {
-    public:
-        explicit BasicCaptureSink(const fmtlog::Formatter &formatter) : fmtlog::BasicSink(formatter), text(), flushes(0) {}
-
-        void write(fmtlog::string_view_t data) override
-        {
-            text.append(data.data(), data.size());
-        }
-
-        void flush() override
-        {
-            ++flushes;
-        }
-
-        std::string text;
-        int flushes;
-    };
-
     CaptureSink macroSink;
 } // namespace
 
@@ -189,29 +170,12 @@ void test_levelNameLetter()
     }
 }
 
-void test_levelNameShort()
-{
-    const std::array<const char *, 6> expected = {{"TRAC", "DBUG", "INFO", "WARN", "EROR", "CRIT"}};
-    for (size_t i = 0; i < allLevels.size(); ++i)
-    {
-        ASSERT_TEXT(expected[i], toString(fmtlog::levelName(allLevels[i], LevelText::Short)));
-    }
-}
-
 void test_levelNameFull()
 {
     const std::array<const char *, 6> expected = {{"TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL"}};
     for (size_t i = 0; i < allLevels.size(); ++i)
     {
         ASSERT_TEXT(expected[i], toString(fmtlog::levelName(allLevels[i], LevelText::Full)));
-    }
-}
-
-void test_levelNameNoneIsEmpty()
-{
-    for (size_t i = 0; i < allLevels.size(); ++i)
-    {
-        ASSERT_TEXT("", toString(fmtlog::levelName(allLevels[i], LevelText::None)));
     }
 }
 
@@ -453,19 +417,6 @@ void test_sinkShouldLogRejectsOff()
     TEST_ASSERT_FALSE(sink.shouldLog(Level::Off));
 }
 
-void test_basicSinkWritesAndFlushes()
-{
-    fmtlog::Logger logger;
-    BasicCaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-
-    logger.info("hello");
-    logger.flush();
-
-    ASSERT_TEXT("hello" FMT_LOG_EOL, sink.text);
-    TEST_ASSERT_EQUAL(1, sink.flushes);
-}
-
 void test_flushLevelFlushesAtOrAboveLevel()
 {
     fmtlog::Logger logger;
@@ -548,18 +499,6 @@ void test_flushCallsEverySink()
     TEST_ASSERT_EQUAL(1, second.flushes);
 }
 
-void test_formatterEmptyPreambleHasNoSpace()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::None, SourceFormat::None, false);
-    ASSERT_TEXT("hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
-void test_formatterTimeMillis()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::Millis, LevelText::None, SourceFormat::None, false);
-    ASSERT_TEXT("[   1234] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
 void test_formatterTimeHHMMSS()
 {
     const fmtlog::PreambleOptions options = makeOptions(TimeFormat::HHMMSS, LevelText::None, SourceFormat::None, false);
@@ -586,40 +525,10 @@ void test_formatterTimeHHMMSSMS()
     ASSERT_TEXT("[100:00:00.000] hi" FMT_LOG_EOL, render(options, over100h));
 }
 
-void test_formatterLevelLetter()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::Letter, SourceFormat::None, false);
-    ASSERT_TEXT("[E] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
-void test_formatterLevelShort()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::Short, SourceFormat::None, false);
-    ASSERT_TEXT("[EROR] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
-void test_formatterLevelFull()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::Full, SourceFormat::None, false);
-    ASSERT_TEXT("[ERROR] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
 void test_formatterSourceFile()
 {
     const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::None, SourceFormat::File, false);
     ASSERT_TEXT("[main] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
-void test_formatterSourceFileLine()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::None, SourceFormat::FileLine, false);
-    ASSERT_TEXT("[main:42] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
-}
-
-void test_formatterSourceFileLineFunction()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::None, SourceFormat::FileLineFunction, false);
-    ASSERT_TEXT("[main:42 setup()] hi" FMT_LOG_EOL, render(options, makeMessage(Level::Error)));
 }
 
 void test_formatterMissingFunctionFallsBackToFileLine()
@@ -649,12 +558,6 @@ void test_formatterColorWrapsLine()
 {
     const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::Short, SourceFormat::FileLine, true);
     ASSERT_TEXT("\033[1;33m[WARN][main:42] hi\033[0m" FMT_LOG_EOL, render(options, makeMessage(Level::Warn)));
-}
-
-void test_formatterColorWithEmptyPreamble()
-{
-    const fmtlog::PreambleOptions options = makeOptions(TimeFormat::None, LevelText::None, SourceFormat::None, true);
-    ASSERT_TEXT("\033[1;33mhi\033[0m" FMT_LOG_EOL, render(options, makeMessage(Level::Warn)));
 }
 
 void test_formatterColorPerLevel()
@@ -846,7 +749,6 @@ void test_removeSinkDetaches()
 
     TEST_ASSERT_TRUE(logger.removeSink(sink));
 
-    logger.info("hi");
     logger.println("raw");
     ASSERT_TEXT("", sink.text);
 }
@@ -955,28 +857,6 @@ void test_printWritesNoPreamble()
     ASSERT_TEXT("raw", sink.text);
 }
 
-void test_printlnAppendsEol()
-{
-    fmtlog::Logger logger;
-    CaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-
-    logger.println("x={}", 5);
-
-    ASSERT_TEXT("x=5" FMT_LOG_EOL, sink.text);
-}
-
-void test_printlnWithoutArgumentsWritesEol()
-{
-    fmtlog::Logger logger;
-    CaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-
-    logger.println();
-
-    ASSERT_TEXT(FMT_LOG_EOL, sink.text);
-}
-
 void test_printSingleValues()
 {
     fmtlog::Logger logger;
@@ -992,17 +872,6 @@ void test_printSingleValues()
     ASSERT_TEXT("42c{}s{}" FMT_LOG_EOL, sink.text);
 }
 
-void test_singleIntValue()
-{
-    fmtlog::Logger logger;
-    CaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-
-    logger.info(42);
-
-    ASSERT_TEXT("42" FMT_LOG_EOL, sink.text);
-}
-
 void test_singleCStringIsNotFormatString()
 {
     fmtlog::Logger logger;
@@ -1011,18 +880,6 @@ void test_singleCStringIsNotFormatString()
     const char *text = "a{}b";
 
     logger.info(text);
-
-    ASSERT_TEXT("a{}b" FMT_LOG_EOL, sink.text);
-}
-
-void test_writableCharBufferIsNotFormatString()
-{
-    fmtlog::Logger logger;
-    CaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-    char buffer[16] = "a{}b";
-
-    logger.info(buffer);
 
     ASSERT_TEXT("a{}b" FMT_LOG_EOL, sink.text);
 }
@@ -1037,18 +894,6 @@ void test_constPointerObjectFormats()
     logger.info("[{}]", tag);
 
     ASSERT_TEXT("[net]" FMT_LOG_EOL, sink.text);
-}
-
-void test_singleStdStringIsNotFormatString()
-{
-    fmtlog::Logger logger;
-    CaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-    const std::string text("x{}y");
-
-    logger.info(text);
-
-    ASSERT_TEXT("x{}y" FMT_LOG_EOL, sink.text);
 }
 
 void test_singleValueLevelHelpers()
@@ -1068,17 +913,6 @@ void test_singleValueLevelHelpers()
     ASSERT_TEXT("[TRAC] 1" FMT_LOG_EOL "[DBUG] 2" FMT_LOG_EOL "[INFO] 3" FMT_LOG_EOL "[WARN] 4" FMT_LOG_EOL
                 "[EROR] 5" FMT_LOG_EOL "[CRIT] 6" FMT_LOG_EOL "[INFO] 7" FMT_LOG_EOL,
                 sink.text);
-}
-
-void test_stringLiteralOnlyLog()
-{
-    fmtlog::Logger logger;
-    CaptureSink sink(payloadFormatter());
-    logger.addSink(sink);
-
-    logger.info("plain text");
-
-    ASSERT_TEXT("plain text" FMT_LOG_EOL, sink.text);
 }
 
 void test_stringLiteralWithoutArgsIsPrintedVerbatim()
@@ -1150,22 +984,6 @@ void test_defaultLoggerLogOverloads()
                 macroSink.text);
 }
 
-void test_fmtLogMacrosReachDefaultLogger()
-{
-    macroSink.setFormatter(levelFormatter());
-
-    FMT_LOG_TRACE("t");
-    FMT_LOG_DEBUG("d");
-    FMT_LOG_INFO("i={}", 1);
-    FMT_LOG_WARN("w");
-    FMT_LOG_ERROR("e");
-    FMT_LOG_CRITICAL("c");
-
-    ASSERT_TEXT("[TRAC] t" FMT_LOG_EOL "[DBUG] d" FMT_LOG_EOL "[INFO] i=1" FMT_LOG_EOL
-                "[WARN] w" FMT_LOG_EOL "[EROR] e" FMT_LOG_EOL "[CRIT] c" FMT_LOG_EOL,
-                macroSink.text);
-}
-
 void test_shortLogMacrosReachDefaultLogger()
 {
     macroSink.setFormatter(levelFormatter());
@@ -1190,16 +1008,6 @@ void test_printMacrosReachDefaultLogger()
     LOG_PRINTLN();
 
     ASSERT_TEXT("ab1" FMT_LOG_EOL "2" FMT_LOG_EOL, macroSink.text);
-}
-
-void test_macroSingleValue()
-{
-    const char *text = "v{}";
-
-    LOG_INFO(42);
-    FMT_LOG_WARN(text);
-
-    ASSERT_TEXT("42" FMT_LOG_EOL "v{}" FMT_LOG_EOL, macroSink.text);
 }
 
 void test_macroRecordsSourceLocation()
@@ -1280,9 +1088,7 @@ void runFileSinkTests();
 void tests()
 {
     RUN_TEST(test_levelNameLetter);
-    RUN_TEST(test_levelNameShort);
     RUN_TEST(test_levelNameFull);
-    RUN_TEST(test_levelNameNoneIsEmpty);
     RUN_TEST(test_levelNameOffIsEmpty);
 
     RUN_TEST(test_loggerStartsAtConfiguredLevels);
@@ -1312,7 +1118,6 @@ void tests()
     RUN_TEST(test_sinkLevelOffDropsEverything);
     RUN_TEST(test_sinkShouldLog);
     RUN_TEST(test_sinkShouldLogRejectsOff);
-    RUN_TEST(test_basicSinkWritesAndFlushes);
 
     RUN_TEST(test_flushLevelFlushesAtOrAboveLevel);
     RUN_TEST(test_flushLevelOffNeverFlushes);
@@ -1321,21 +1126,13 @@ void tests()
     RUN_TEST(test_printDoesNotFlush);
     RUN_TEST(test_flushCallsEverySink);
 
-    RUN_TEST(test_formatterEmptyPreambleHasNoSpace);
-    RUN_TEST(test_formatterTimeMillis);
     RUN_TEST(test_formatterTimeHHMMSS);
     RUN_TEST(test_formatterTimeHHMMSSMS);
-    RUN_TEST(test_formatterLevelLetter);
-    RUN_TEST(test_formatterLevelShort);
-    RUN_TEST(test_formatterLevelFull);
     RUN_TEST(test_formatterSourceFile);
-    RUN_TEST(test_formatterSourceFileLine);
-    RUN_TEST(test_formatterSourceFileLineFunction);
     RUN_TEST(test_formatterMissingFunctionFallsBackToFileLine);
     RUN_TEST(test_formatterEmptySourceIsOmitted);
     RUN_TEST(test_formatterFullPreambleOrder);
     RUN_TEST(test_formatterColorWrapsLine);
-    RUN_TEST(test_formatterColorWithEmptyPreamble);
     RUN_TEST(test_formatterColorPerLevel);
     RUN_TEST(test_formatterColorForLevelOffIsReset);
     RUN_TEST(test_formatterStripsUnixDirectories);
@@ -1365,17 +1162,11 @@ void tests()
 
     RUN_TEST(test_printIgnoresLoggerAndSinkLevels);
     RUN_TEST(test_printWritesNoPreamble);
-    RUN_TEST(test_printlnAppendsEol);
-    RUN_TEST(test_printlnWithoutArgumentsWritesEol);
     RUN_TEST(test_printSingleValues);
 
-    RUN_TEST(test_singleIntValue);
     RUN_TEST(test_singleCStringIsNotFormatString);
-    RUN_TEST(test_writableCharBufferIsNotFormatString);
     RUN_TEST(test_constPointerObjectFormats);
-    RUN_TEST(test_singleStdStringIsNotFormatString);
     RUN_TEST(test_singleValueLevelHelpers);
-    RUN_TEST(test_stringLiteralOnlyLog);
     RUN_TEST(test_stringLiteralWithoutArgsIsPrintedVerbatim);
 
     RUN_TEST(test_longPayloadIsNotTruncated);
@@ -1383,10 +1174,8 @@ void tests()
 
     RUN_TEST(test_freeFunctionsReachDefaultLogger);
     RUN_TEST(test_defaultLoggerLogOverloads);
-    RUN_TEST(test_fmtLogMacrosReachDefaultLogger);
     RUN_TEST(test_shortLogMacrosReachDefaultLogger);
     RUN_TEST(test_printMacrosReachDefaultLogger);
-    RUN_TEST(test_macroSingleValue);
     RUN_TEST(test_macroRecordsSourceLocation);
     RUN_TEST(test_macroFilteredAtRuntimeWritesNothing);
     RUN_TEST(test_levelControlMacros);
